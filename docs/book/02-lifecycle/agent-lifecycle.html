@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ad23b4d7.js";
+            window.path_to_searchindex_js = "../searchindex-e0b2e691.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-ba33dcd0.js"></script>
@@ -180,12 +180,19 @@
 <pre class="mermaid">stateDiagram-v2
     [*] --&gt; Provisioning: just provision (pool refiller)
     Provisioning --&gt; Idle: vCluster + ResourceQuota + kubeconfig ready
-    Provisioning --&gt; Failed: provision command fails
+    Provisioning --&gt; ProvisionFailed: provision command fails
+
+    ProvisionFailed --&gt; Idle: pool refiller re-creates
+
     Idle --&gt; Claiming: ready-labeled issue found, member reserved
-    Idle --&gt; Destroyed: surplus member, just deprovision
+    Idle --&gt; Surplus: surplus member
+    Surplus --&gt; Destroyed: just deprovision
+
     Claiming --&gt; Claimed: just workspace succeeds
-    Claiming --&gt; Failed: just workspace fails
-    Failed --&gt; Idle: pool refiller re-creates (recovered on next tick)
+    Claiming --&gt; WorkspaceFailed: just workspace fails
+
+    WorkspaceFailed --&gt; Idle: pool refiller re-creates
+
     Claimed --&gt; Destroyed: issue closed, just deprovision
     Destroyed --&gt; [*]
 </pre>
@@ -199,7 +206,7 @@
 <li>A pinned NodePort (30000 + index)</li>
 <li>A static kubeconfig</li>
 </ul>
-<p>The member name is <code>pool-{index}</code> (e.g. <code>pool-20</code>). The NodePort is calculated as <code>30000 + index</code>.</p>
+<p>The member name is <code>pool-{index}</code> (e.g. <code>pool-XX</code>). The NodePort is calculated as <code>30000 + index</code>.</p>
 <h3 id="2-idle"><a class="header" href="#2-idle">2. Idle</a></h3>
 <p>The member is ready to be claimed. It waits for a Forgejo issue with the <code>ready</code> label. The reconciler polls every <code>pollInterval</code> seconds for open issues with this label.</p>
 <h3 id="3-claiming"><a class="header" href="#3-claiming">3. Claiming</a></h3>
@@ -218,9 +225,13 @@
 <li>Builds and launches the DevContainer</li>
 <li>The pool manager sends the initial prompt via the opencode API</li>
 </ul>
-<h3 id="5-failed"><a class="header" href="#5-failed">5. Failed</a></h3>
-<p>Workspace setup failed. The member goes back to the pool refiller, which re-creates it on the next reconciler tick.</p>
-<h3 id="6-destroyed"><a class="header" href="#6-destroyed">6. Destroyed</a></h3>
+<h3 id="5-provisionfailed"><a class="header" href="#5-provisionfailed">5. ProvisionFailed</a></h3>
+<p>Provisioning command failed. The vCluster didn’t come up — no namespace, no kubeconfig. The pool refiller re-creates the member on the next reconciler tick.</p>
+<h3 id="6-workspacefailed"><a class="header" href="#6-workspacefailed">6. WorkspaceFailed</a></h3>
+<p>Workspace setup (<code>just workspace</code>) failed. The vCluster exists but the DevContainer or clone didn’t complete. The member goes back to Idle and the pool refiller re-creates the workspace on the next tick.</p>
+<h3 id="7-surplus"><a class="header" href="#7-surplus">7. Surplus</a></h3>
+<p>The pool has more Idle members than <code>minAvailable</code> requires. The oldest surplus member is deprovisioned to free resources.</p>
+<h3 id="8-destroyed"><a class="header" href="#8-destroyed">8. Destroyed</a></h3>
 <p>When an issue is closed, the <code>closed_reaper</code> calls <code>just deprovision</code>. This tears down:</p>
 <ul>
 <li>The vCluster (<code>vcluster delete</code>)</li>

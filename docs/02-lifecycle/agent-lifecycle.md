@@ -8,12 +8,19 @@ The full lifecycle of an agent vCluster member from creation to teardown.
 stateDiagram-v2
     [*] --> Provisioning: just provision (pool refiller)
     Provisioning --> Idle: vCluster + ResourceQuota + kubeconfig ready
-    Provisioning --> Failed: provision command fails
+    Provisioning --> ProvisionFailed: provision command fails
+
+    ProvisionFailed --> Idle: pool refiller re-creates
+
     Idle --> Claiming: ready-labeled issue found, member reserved
-    Idle --> Destroyed: surplus member, just deprovision
+    Idle --> Surplus: surplus member
+    Surplus --> Destroyed: just deprovision
+
     Claiming --> Claimed: just workspace succeeds
-    Claiming --> Failed: just workspace fails
-    Failed --> Idle: pool refiller re-creates (recovered on next tick)
+    Claiming --> WorkspaceFailed: just workspace fails
+
+    WorkspaceFailed --> Idle: pool refiller re-creates
+
     Claimed --> Destroyed: issue closed, just deprovision
     Destroyed --> [*]
 ```
@@ -29,7 +36,7 @@ The pool refiller creates new vCluster members in advance via `just provision`. 
 - A pinned NodePort (30000 + index)
 - A static kubeconfig
 
-The member name is `pool-{index}` (e.g. `pool-20`). The NodePort is calculated as `30000 + index`.
+The member name is `pool-{index}` (e.g. `pool-XX`). The NodePort is calculated as `30000 + index`.
 
 ### 2. Idle
 
@@ -53,11 +60,19 @@ The workspace is ready and the agent is working. The claim process via `just wor
 - Builds and launches the DevContainer
 - The pool manager sends the initial prompt via the opencode API
 
-### 5. Failed
+### 5. ProvisionFailed
 
-Workspace setup failed. The member goes back to the pool refiller, which re-creates it on the next reconciler tick.
+Provisioning command failed. The vCluster didn't come up — no namespace, no kubeconfig. The pool refiller re-creates the member on the next reconciler tick.
 
-### 6. Destroyed
+### 6. WorkspaceFailed
+
+Workspace setup (`just workspace`) failed. The vCluster exists but the DevContainer or clone didn't complete. The member goes back to Idle and the pool refiller re-creates the workspace on the next tick.
+
+### 7. Surplus
+
+The pool has more Idle members than `minAvailable` requires. The oldest surplus member is deprovisioned to free resources.
+
+### 8. Destroyed
 
 When an issue is closed, the `closed_reaper` calls `just deprovision`. This tears down:
 

@@ -1,6 +1,6 @@
 # Agentic Kubernetes Platform — routine operations
 # Usage: `just <recipe>`   •   `just` on its own lists everything.
-# See PLATFORM-SETUP.md for the full design.
+# See docs/04-operations/setup.md for the full setup guide.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -46,7 +46,7 @@ bootstrap:
     @echo "Host cluster up. Context: {{context}}."
     @echo "Next: 'just harden' → 'just observability' → 'just provision <name> <index>'"
 
-# ── Optional: Cilium dataplane (not recommended — see improvements.md) ──
+# ── Optional: Cilium dataplane (not recommended — see docs/07-appendix/improvements.md) ──
 
 # EXPERIMENTAL: Cilium CNI + eBPF kube-proxy replacement + Gateway API + Hubble (keeps Traefik for ingress)
 bootstrap-cilium gwapi_version="v1.5.1":
@@ -448,7 +448,7 @@ provision name index: (_check-name name) _check-roots
       -p "{\"spec\":{\"type\":\"NodePort\",\"ports\":[{\"port\":443,\"targetPort\":8443,\"nodePort\":${port},\"protocol\":\"TCP\"}]}}"
 
     # Export a STATIC kubeconfig (CA embedded, no live proxy process).
-    # `vcluster connect --print` occasionally hangs (see improvements.md) — bound each attempt
+    # `vcluster connect --print` occasionally hangs (see docs/07-appendix/improvements.md) — bound each attempt
     # with a timeout and retry with backoff so provisioning is deterministic, not flaky.
     mkdir -p {{kubeconfigs}}
     kc_connect() {
@@ -462,7 +462,7 @@ provision name index: (_check-name name) _check-roots
     }
     # In-container clients use host.docker.internal (mapped via --add-host); host-side tools use
     # the 127.0.0.1 variant (both are in the cert SANs). The 127.0.0.1 path has shown intermittent
-    # EOFs on some setups (improvements.md) — its failure here is non-fatal; verify on a live cluster.
+    # EOFs on some setups (docs/07-appendix/improvements.md) — its failure here is non-fatal; verify on a live cluster.
     kc_connect "https://host.docker.internal:${port}" "{{kubeconfigs}}/{{name}}.yaml"
     kc_connect "https://127.0.0.1:${port}" "{{kubeconfigs}}/{{name}}.host.yaml" \
       || echo "  (host-side kubeconfig skipped — use 'vcluster connect {{name}} -n $ns' from the host)"

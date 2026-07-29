@@ -48,14 +48,14 @@ flowchart TB
 
         subgraph Agents["Agent vClusters"]
             direction LR
-            VC1["pool-20"]
-            VC2["pool-21"]
+            VC1["pool-XX"]
+            VC2["pool-XY"]
         end
     end
 
     subgraph DC["📦 DevContainers"]
-        OC1["pool-20: opencode + kubectl + MCPs"]
-        OC2["pool-21: opencode + kubectl + MCPs"]
+        OC1["pool-XX: opencode + kubectl + MCPs"]
+        OC2["pool-XY: opencode + kubectl + MCPs"]
     end
 
     POOL -->|"just provision"| VC1

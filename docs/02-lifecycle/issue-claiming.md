@@ -4,18 +4,30 @@ How a `ready`-labeled Forgejo issue gets claimed by an agent.
 
 ## Flow
 
+Issue detection has two paths: the **reconciler** (primary, always active) polls
+Forgejo every `pollInterval` seconds. An optional **webhook relay** (`relay.rs`) listens
+on `:30990` and translates Forgejo webhooks into the same events, but no webhook is
+currently registered because the Forgejo container cannot route back into the host.
+The flow below shows the primary polling path.
+
 ```mermaid
 sequenceDiagram
     participant Reconciler
+    participant Relay as Relay (:30990)
     participant Bus
     participant IssueClaimer
     participant Forgejo
     participant VCluster
     participant Agent
 
+    Note over Reconciler,Relay: Primary path: polling (webhook relay is optional accelerator)
+
     Reconciler->>Forgejo: poll for open, ready-labeled issues
     Forgejo-->>Reconciler: issue found
     Reconciler->>Bus: publish Event::IssueLabeled { label: "ready" }
+
+    Note over Relay: Alternative: Forgejo webhook → relay (not currently registered)
+
     Bus-->>IssueClaimer: deliver event
 
     IssueClaimer->>IssueClaimer: guard against double-claim (find_by_issue)
@@ -31,7 +43,7 @@ sequenceDiagram
 
         alt Workspace fails
             VCluster-->>IssueClaimer: failure
-            IssueClaimer->>IssueClaimer: set member status to Failed
+            IssueClaimer->>IssueClaimer: set member status to WorkspaceFailed
             IssueClaimer->>Forgejo: post "workspace setup failed"
         else Workspace succeeds
             VCluster-->>IssueClaimer: workspace ready
@@ -44,9 +56,25 @@ sequenceDiagram
     end
 ```
 
-## Reconciler Polling
+## Event Sources
 
-The reconciler polls Forgejo every `pollInterval` seconds (default 10s) for open issues with the `ready` label. When found, it publishes `Event::IssueLabeled { label: "ready" }` on the internal event bus.
+Events flow from two sources into the broadcast bus, but only one is active in
+practice:
+
+1. **Reconciler (polling, primary)** — polls Forgejo every `pollInterval` seconds
+   (default 10s) for open issues with the `ready` label, plus comments, PRs, and
+   reviews on claimed issues. This is the primary path because Forgejo sits on the
+   k3d Docker network with no stable route back to the host. Polling costs a handful
+   of requests per tick and requires no container networking at all.
+
+2. **Relay (webhook, optional accelerator)** — an axum HTTP server on `:30990`
+   (`relay.rs`) that translates Forgejo webhook payloads into the same `Event`
+   variants. Currently no webhook is registered on the Forgejo repo because
+   Forgejo cannot reach `host:30990` from within Docker. If the networking gap
+   is bridged (e.g., `--add-host` or a sidecar proxy), the relay provides
+   sub-second event latency.
+
+Both publish to the same `Bus`; listeners don't distinguish the source.
 
 ## Double-Claim Guard
 
@@ -72,7 +100,7 @@ An Idle member is reserved by:
 3. Writes agent credentials to `/workspace/.forgejo` (sourced by the agent's prompts)
 4. Builds and launches the DevContainer
 
-If workspace setup fails, the member is set to `Failed` and the pool refiller creates a replacement on the next tick.
+If workspace setup fails, the member is set to `WorkspaceFailed` and the pool refiller creates a replacement on the next tick.
 
 ## Initial Prompt
 

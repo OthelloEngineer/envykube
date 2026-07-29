@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ad23b4d7.js";
+            window.path_to_searchindex_js = "../searchindex-e0b2e691.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-ba33dcd0.js"></script>
@@ -284,16 +284,16 @@ claims them for ready-labelled issues, and coordinates the chaos gate</li>
         end
 
         subgraph Agents["Agent vClusters — Layer 3"]
-            VC1["pool-20: own API, CRDs, CoreDNS"]
-            VC2["pool-21: own API, CRDs, CoreDNS"]
+            VC1["pool-XX: own API, CRDs, CoreDNS"]
+            VC2["pool-XY: own API, CRDs, CoreDNS"]
         end
 
         PLATFORM["platform: Forgejo → Traefik routing"]
     end
 
     subgraph DC["📦 DevContainers — Layer 4"]
-        OC1["pool-20: opencode + kubectl + MCPs"]
-        OC2["pool-21: opencode + kubectl + MCPs"]
+        OC1["pool-XX: opencode + kubectl + MCPs"]
+        OC2["pool-XY: opencode + kubectl + MCPs"]
     end
 
     POOL --&gt;|"just provision"| VC1
@@ -399,7 +399,7 @@ claims them for ready-labelled issues, and coordinates the chaos gate</li>
 <tr><th>Pattern</th><th>Purpose</th><th>Example</th></tr>
 </thead>
 <tbody>
-<tr><td><code>*.localhost</code></td><td>Browser access, Traefik host routing</td><td><code>app.pool-20.localhost</code></td></tr>
+<tr><td><code>*.localhost</code></td><td>Browser access, Traefik host routing</td><td><code>app.pool-XX.localhost</code></td></tr>
 <tr><td><code>*.svc.cluster.local</code></td><td>Pod-to-pod within cluster (FULL FQDN only)</td><td><code>otel-collector.observability.svc.cluster.local</code></td></tr>
 </tbody>
 </table>

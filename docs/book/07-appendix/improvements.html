@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ad23b4d7.js";
+            window.path_to_searchindex_js = "../searchindex-e0b2e691.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-ba33dcd0.js"></script>
@@ -178,7 +178,7 @@
 <p>Documented during end-to-end testing of the justfile recipes and platform setup.</p>
 <hr>
 <h2 id="architecture-decisions"><a class="header" href="#architecture-decisions">Architecture Decisions</a></h2>
-<h3 id="cilium-dropped-as-default-dataplane--just-bootstrap-is-the-primary-path"><a class="header" href="#cilium-dropped-as-default-dataplane--just-bootstrap-is-the-primary-path">Cilium dropped as default dataplane — <code>just bootstrap</code> is the primary path</a></h3>
+<h3 id="improv-001-cilium-dropped-as-default-dataplane--just-bootstrap-is-the-primary-path"><a class="header" href="#improv-001-cilium-dropped-as-default-dataplane--just-bootstrap-is-the-primary-path">[IMPROV-001] Cilium dropped as default dataplane — <code>just bootstrap</code> is the primary path</a></h3>
 <p>Cilium was evaluated as the single dataplane (CNI + kube-proxy + Gateway API +
 Hubble + NetworkPolicy per PLATFORM-SETUP.md §4.2–4.3). After extensive testing,
 it was downgraded to an optional/experimental recipe. Reasoning:</p>
@@ -214,24 +214,24 @@ it was downgraded to an optional/experimental recipe. Reasoning:</p>
 <p><strong>Verdict:</strong> Dropped Cilium. Kept <code>bootstrap-cilium</code> as an optional/experimental
 recipe for users who want it. <code>just bootstrap</code> (flannel + Traefik) is the
 recommended default.</p>
-<h3 id="kubernetes-networkpolicy-replaces-ciliumnetworkpolicy-for-agent-isolation"><a class="header" href="#kubernetes-networkpolicy-replaces-ciliumnetworkpolicy-for-agent-isolation">Kubernetes NetworkPolicy replaces CiliumNetworkPolicy for agent isolation</a></h3>
+<h3 id="improv-002-kubernetes-networkpolicy-replaces-ciliumnetworkpolicy-for-agent-isolation"><a class="header" href="#improv-002-kubernetes-networkpolicy-replaces-ciliumnetworkpolicy-for-agent-isolation">[IMPROV-002] Kubernetes NetworkPolicy replaces CiliumNetworkPolicy for agent isolation</a></h3>
 <p>Since Cilium is no longer the default, agent isolation uses native
 <code>NetworkPolicy</code> (available with both flannel and any CNI). Added a
 <code>network-policy</code> recipe to the justfile. The existing <code>just netpol</code> recipe
 remains (Cilium-only).</p>
 <hr>
 <h2 id="remaining-recipe-issues"><a class="header" href="#remaining-recipe-issues">Remaining Recipe Issues</a></h2>
-<h3 id="just-observability--k8s-monitoring"><a class="header" href="#just-observability--k8s-monitoring"><code>just observability</code> — k8s-monitoring</a></h3>
+<h3 id="improv-003-just-observability--k8s-monitoring"><a class="header" href="#improv-003-just-observability--k8s-monitoring">[IMPROV-003] <code>just observability</code> — k8s-monitoring</a></h3>
 <p>The <code>grafana/k8s-monitoring</code> (Alloy) chart fails without <code>cluster.name</code> and at
 least one enabled collector + destination. The recipe expects a
 <code>k8s-monitoring-values.yaml</code> file that doesn’t exist. Added <code>--set cluster.name</code>
 so the chart installs, but full collection needs a proper values file.</p>
-<h3 id="just-provision--timeout-risk"><a class="header" href="#just-provision--timeout-risk"><code>just provision</code> — timeout risk</a></h3>
+<h3 id="improv-004-just-provision--timeout-risk"><a class="header" href="#improv-004-just-provision--timeout-risk">[IMPROV-004] <code>just provision</code> — timeout risk</a></h3>
 <p><code>vcluster connect --print</code> occasionally hangs for &gt;2 minutes. Works reliably
 on the default flannel cluster; intermittent on Cilium.</p>
 <hr>
 <h2 id="chart-version-drift"><a class="header" href="#chart-version-drift">Chart Version Drift</a></h2>
-<h3 id="loki-chart-v700"><a class="header" href="#loki-chart-v700">Loki chart v7.0.0</a></h3>
+<h3 id="improv-005-loki-chart-v700"><a class="header" href="#improv-005-loki-chart-v700">[IMPROV-005] Loki chart v7.0.0</a></h3>
 <p>The default <code>deploymentMode: SimpleScalable</code> requires object storage. Recipe must
 now explicitly set:</p>
 <ul>
@@ -239,51 +239,144 @@ now explicitly set:</p>
 <li><code>backend.replicas=0</code>, <code>read.replicas=0</code>, <code>write.replicas=0</code></li>
 <li><code>loki.useTestSchema=true</code> (no schema config provided)</li>
 </ul>
-<h3 id="tempo-chart--deprecated"><a class="header" href="#tempo-chart--deprecated">Tempo chart — deprecated</a></h3>
+<h3 id="improv-006-tempo-chart--deprecated"><a class="header" href="#improv-006-tempo-chart--deprecated">[IMPROV-006] Tempo chart — deprecated</a></h3>
 <p>The <code>grafana/tempo</code> chart prints a deprecation warning on every install. Monitor
 for replacement chart.</p>
-<h3 id="grafana-chart--deprecated"><a class="header" href="#grafana-chart--deprecated">Grafana chart — deprecated</a></h3>
+<h3 id="improv-007-grafana-chart--deprecated"><a class="header" href="#improv-007-grafana-chart--deprecated">[IMPROV-007] Grafana chart — deprecated</a></h3>
 <p>Same as Tempo. The <code>grafana/grafana</code> chart is also deprecated. Both still work
 but will stop receiving updates.</p>
 <hr>
 <h2 id="design--architecture"><a class="header" href="#design--architecture">Design / Architecture</a></h2>
-<h3 id="srv-paths-require-root"><a class="header" href="#srv-paths-require-root"><code>/srv/</code> paths require root</a></h3>
+<h3 id="improv-008-srv-paths-require-root"><a class="header" href="#improv-008-srv-paths-require-root">[IMPROV-008] <code>/srv/</code> paths require root</a></h3>
 <p><code>kubeconfigs</code> and <code>opencodes</code> were hardcoded to <code>/srv/agent-kubeconfigs</code> and
 <code>/srv/agent-opencode</code>. These require root to create. Changed to
 <code>$HOME/.local/share/</code> for user-writable paths, but this diverges from the
 PLATFORM-SETUP.md design (which assumes a harness service running as root).</p>
-<h3 id="hostdockerinternal-only-works-inside-containers"><a class="header" href="#hostdockerinternal-only-works-inside-containers"><code>host.docker.internal</code> only works inside containers</a></h3>
+<h3 id="improv-009-hostdockerinternal-only-works-inside-containers"><a class="header" href="#improv-009-hostdockerinternal-only-works-inside-containers">[IMPROV-009] <code>host.docker.internal</code> only works inside containers</a></h3>
 <p>Static kubeconfigs use <code>host.docker.internal</code> as the server address — this only
 resolves inside Docker containers (or with <code>--add-host</code>). On the host machine,
 MCP servers and local tooling need <code>127.0.0.1</code> variants of the kubeconfig.</p>
-<h3 id="mimir-distributed-is-too-heavy-for-dev"><a class="header" href="#mimir-distributed-is-too-heavy-for-dev">Mimir-distributed is too heavy for dev</a></h3>
+<h3 id="improv-010-mimir-distributed-is-too-heavy-for-dev"><a class="header" href="#improv-010-mimir-distributed-is-too-heavy-for-dev">[IMPROV-010] Mimir-distributed is too heavy for dev</a></h3>
 <p>The full <code>grafana/mimir-distributed</code> chart deploys 25+ pods (ingester zones,
 store-gateway zones, Kafka, MinIO, etc.). For a dev platform, consider
 <code>mimir/single-binary</code> mode or plain Prometheus. The 48GB Docker cap (from
 <code>just harden</code>) is too tight with Mimir + Astroshop running simultaneously.</p>
-<h3 id="no-devcontainer-built"><a class="header" href="#no-devcontainer-built">No DevContainer built</a></h3>
+<h3 id="improv-011-no-devcontainer-built"><a class="header" href="#improv-011-no-devcontainer-built">[IMPROV-011] No DevContainer built</a></h3>
 <p>Agents currently run on the bare-metal host. The DevContainer (PLATFORM-SETUP.md
 §8) with <code>workspaceMount</code> scoping and no Docker socket hasn’t been built or
 tested.</p>
-<h3 id="grafana-lbac-not-configured"><a class="header" href="#grafana-lbac-not-configured">Grafana LBAC not configured</a></h3>
+<h3 id="improv-012-grafana-lbac-not-configured"><a class="header" href="#improv-012-grafana-lbac-not-configured">[IMPROV-012] Grafana LBAC not configured</a></h3>
 <p>The Grafana service account token is a basic <code>Viewer</code> role — no label-based
 access control (LBAC) scoping per agent namespace. Any agent with the token
 can query all telemetry.</p>
-<h3 id="k8sgpt-needs-separate-ai-backend"><a class="header" href="#k8sgpt-needs-separate-ai-backend">k8sgpt needs separate AI backend</a></h3>
+<h3 id="improv-013-k8sgpt-needs-separate-ai-backend"><a class="header" href="#improv-013-k8sgpt-needs-separate-ai-backend">[IMPROV-013] k8sgpt needs separate AI backend</a></h3>
 <p><code>k8sgpt serve --mcp</code> requires its own AI provider configuration (OpenAI key,
 Ollama, etc.) — it doesn’t piggyback on OpenCode’s model. The Kubernetes MCP
 server (<code>kubectl-mcp-server</code>) is a better fit since OpenCode provides the
 reasoning.</p>
-<h3 id="agent-isolation--networkpolicy-vs-ciliumnetworkpolicy"><a class="header" href="#agent-isolation--networkpolicy-vs-ciliumnetworkpolicy">Agent isolation — NetworkPolicy vs CiliumNetworkPolicy</a></h3>
+<h3 id="improv-014-agent-isolation--networkpolicy-vs-ciliumnetworkpolicy"><a class="header" href="#improv-014-agent-isolation--networkpolicy-vs-ciliumnetworkpolicy">[IMPROV-014] Agent isolation — NetworkPolicy vs CiliumNetworkPolicy</a></h3>
 <p><code>CiliumNetworkPolicy</code> was tested end-to-end on the Cilium cluster (VALID=True).
 With the migration off Cilium, agent isolation uses native <code>NetworkPolicy</code>. The
 <code>just netpol</code> recipe is Cilium-only; a <code>network-policy</code> recipe needs to be added
 for the default bootstrap path.</p>
-<h3 id="just-harden-kills-the-cluster"><a class="header" href="#just-harden-kills-the-cluster"><code>just harden</code> kills the cluster</a></h3>
+<h3 id="improv-015-just-harden-kills-the-cluster"><a class="header" href="#improv-015-just-harden-kills-the-cluster">[IMPROV-015] <code>just harden</code> kills the cluster</a></h3>
 <p><code>systemctl restart docker</code> destroys the running cluster. k3d containers
 auto-restart and workloads mostly recover (~2 minutes), but this isn’t a
 graceful operation. Consider a separate Docker daemon or VM-level cgroups
 for the cap.</p>
+<h3 id="improv-025-dashboard-sync-requires-a-polling-terminal"><a class="header" href="#improv-025-dashboard-sync-requires-a-polling-terminal">[IMPROV-025] Dashboard sync requires a polling terminal</a></h3>
+<p>Agent-created Grafana dashboards are synced from vCluster ConfigMaps to the host
+Grafana via <code>just sync-dashboards</code> (one-shot) or <code>just watch-dashboards</code> (loops
+every 10s). The latter requires a terminal to hang open. The sync script
+(<code>scripts/sync-dashboards.py</code>) polls each vCluster’s ConfigMaps by shelling out
+to <code>kubectl</code>, then pushes them to Grafana via the API. This is fragile and
+cannot run as a background daemon without supervision.</p>
+<h3 id="improv-026-agents-should-write-dashboard-configmaps-directly-to-the-host-cluster"><a class="header" href="#improv-026-agents-should-write-dashboard-configmaps-directly-to-the-host-cluster">[IMPROV-026] Agents should write dashboard ConfigMaps directly to the host cluster</a></h3>
+<p><strong>Current state:</strong> Agents create dashboard ConfigMaps inside their own vCluster
+with annotation <code>platform.agentic-k8s.dev/dashboard: "true"</code>. The host operator
+periodically polls all vClusters, extracts these ConfigMaps, and pushes them to
+Grafana. This requires a running sync service (<code>just watch-dashboards</code>) and a
+separate lifecycle: dashboards persist in Grafana after the agent is gone unless
+the sync script explicitly deletes stale ones.</p>
+<p><strong>Proposed approach:</strong> Give each agent a restricted kubeconfig that only allows
+<code>CREATE</code>, <code>READ</code>, <code>UPDATE</code>, <code>DELETE</code> on ConfigMaps in its own host namespace
+(<code>vc-{name}</code>). The agent writes the dashboard ConfigMap directly to the host
+namespace with label <code>grafana_dashboard: "1"</code>. Grafana’s sidecar picks it up
+automatically — no sync service needed.</p>
+<p><strong>Why this is better:</strong></p>
+<ol>
+<li><strong>No polling service.</strong> <code>just watch-dashboards</code> and <code>scripts/sync-dashboards.py</code>
+can be deleted entirely.</li>
+<li><strong>Lifecycle is automatic.</strong> When <code>just deprovision</code> deletes the host namespace
+<code>vc-{name}</code>, the dashboard ConfigMap vanishes too. No stale-dashboard cleanup
+logic needed.</li>
+<li><strong>Lower latency.</strong> Dashboards appear in Grafana as soon as the ConfigMap is
+created — no 10s polling lag.</li>
+<li><strong>Self-service.</strong> Agents update dashboards without depending on a host-side
+daemon being alive.</li>
+<li><strong>Security boundary is clear.</strong> The agent can only touch ConfigMaps in its own
+namespace. RBAC is a single <code>Role</code> + <code>RoleBinding</code> scoped to one namespace,
+one resource, four verbs.</li>
+</ol>
+<p><strong>Implementation sketch:</strong></p>
+<pre><code class="language-yaml"># Created during just provision, in the host namespace vc-{name}
+kind: Role
+metadata:
+  name: dashboard-writer
+  namespace: vc-pool-XX
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create", "get", "list", "watch", "update", "patch", "delete"]
+---
+kind: RoleBinding
+metadata:
+  name: dashboard-writer
+  namespace: vc-pool-XX
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: vc-pool-XX
+roleRef:
+  kind: Role
+  name: dashboard-writer
+</code></pre>
+<p>An alternative kubeconfig pointing at the host API server (not the vCluster API)
+is mounted alongside the existing vCluster kubeconfig. The agent uses it only
+for dashboard ConfigMap operations.</p>
+<h3 id="improv-027-decision-gate-agents-must-wait-for-human-approval-on-adr-proposals"><a class="header" href="#improv-027-decision-gate-agents-must-wait-for-human-approval-on-adr-proposals">[IMPROV-027] Decision gate: agents must wait for human approval on ADR proposals</a></h3>
+<p><strong>Current state:</strong> Agents operate autonomously within the scope of their issue.
+If an agent believes an Architecture Decision Record (ADR) or design change is
+warranted (e.g., a breaking interface change, a new dependency, a significant
+refactor), there is no formal mechanism to pause work and solicit human input.
+The agent either forges ahead or mentions it in a commit message with no
+guarantee a human sees it before the PR is opened.</p>
+<p><strong>Proposed approach:</strong> Introduce a <strong>decision gate</strong> protocol. When an agent
+encounters a decision it believes requires an ADR:</p>
+<ol>
+<li>The agent posts a comment on the issue with a structured summary of the
+decision, alternatives considered, and its recommendation. The comment is
+tagged with a machine-readable marker (e.g., <code>&lt;!-- DECISION-GATE --&gt;</code>).</li>
+<li>The agent then <strong>stops work</strong> and polls for a human response.</li>
+<li>The <code>comment_router</code> listener (if extended) or a new <code>decision_gate</code> listener
+detects the gate comment and posts an <code>attention</code> label, pinging the
+repository owner.</li>
+<li>The agent resumes only when a human comments with an approved direction (or
+the <code>attention</code> label is removed by a human, signalling resolution).</li>
+<li>If no response arrives within a configurable timeout (e.g., 24 hours), the
+agent re-pings the issue.</li>
+</ol>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>The gate marker must be unambiguous so the agent can detect its own gate
+comments in the conversation stream.</li>
+<li>The reasoning must be structured (problem, options, recommendation) so a human
+can decide quickly without reading the entire codebase.</li>
+<li>The agent should not open a PR while a decision gate is unresolved — the chaos
+gate should not be reachable.</li>
+<li>This is an agent-side behaviour change (prompt engineering + listener support),
+not a platform infrastructure change.</li>
+</ul>
 <hr>
 <h2 id="quick-fixes-applied-already-in-justfile"><a class="header" href="#quick-fixes-applied-already-in-justfile">Quick Fixes Applied (already in justfile)</a></h2>
 <div class="table-wrapper">
@@ -327,37 +420,31 @@ for the cap.</p>
 <h3 id="faults--inefficiencies-found"><a class="header" href="#faults--inefficiencies-found">Faults &amp; Inefficiencies Found</a></h3>
 <ol>
 <li>
-<p><strong><code>just observability</code> is brittle</strong> — k8s-monitoring failure (no collectors config) exits the bash script with <code>set -e</code>, so the Grafana ingress at the end of the recipe never gets created. The LGTM backends deploy fine but ingress is missing. Fix: move ingress apply before k8s-monitoring, or make k8s-monitoring conditional.</p>
+<p><strong>[IMPROV-016] <code>just observability</code> is brittle</strong> — k8s-monitoring failure (no collectors config) exits the bash script with <code>set -e</code>, so the Grafana ingress at the end of the recipe never gets created. The LGTM backends deploy fine but ingress is missing. Fix: move ingress apply before k8s-monitoring, or make k8s-monitoring conditional.</p>
 </li>
 <li>
-<p><strong>Static kubeconfig only works in containers</strong> — uses <code>host.docker.internal</code> as server address. On the host machine, <code>vcluster connect</code> is required. This is by design but means host-side MCP servers can’t use the static kubeconfig — they need a <code>127.0.0.1</code> variant or <code>vcluster connect</code>.</p>
+<p><strong>[IMPROV-017] Static kubeconfig only works in containers</strong> — uses <code>host.docker.internal</code> as server address. On the host machine, <code>vcluster connect</code> is required. This is by design but means host-side MCP servers can’t use the static kubeconfig — they need a <code>127.0.0.1</code> variant or <code>vcluster connect</code>.</p>
 </li>
 <li>
-<p><strong>127.0.0.1 kubeconfig fails with EOF</strong> — even though port 30001 listens and <code>127.0.0.1</code> is in the vCluster cert SANs, the kubeconfig with <code>https://127.0.0.1:30001</code> gets EOF/timeout from kubectl. Root cause unclear — possibly k3s API server rejecting SNI or network policy interaction.</p>
+<p><strong>[IMPROV-018] 127.0.0.1 kubeconfig fails with EOF</strong> — even though port 30001 listens and <code>127.0.0.1</code> is in the vCluster cert SANs, the kubeconfig with <code>https://127.0.0.1:30001</code> gets EOF/timeout from kubectl. Root cause unclear — possibly k3s API server rejecting SNI or network policy interaction.</p>
 </li>
 <li>
-<p><strong>ResourceQuota too tight for demo workloads</strong> — default <code>limits.cpu: 6</code> blocks the Astroshop demo (22 pods × 500m = 11 cores). The quota is correctly protective but the default is restrictive. Agents would need to request a larger quota for real workloads.</p>
+<p><strong>[IMPROV-019] ResourceQuota too tight for demo workloads</strong> — default <code>limits.cpu: 6</code> blocks the Astroshop demo (22 pods × 500m = 11 cores). The quota is correctly protective but the default is restrictive. Agents would need to request a larger quota for real workloads.</p>
 </li>
 <li>
-<p><strong>No <code>k8s-monitoring-values.yaml</code></strong> — the observability recipe is incomplete without it. The OTel Collector is a manual workaround that works but isn’t in the recipe. Either add the collector deployment to <code>just observability</code> or create a proper Alloy values file.</p>
+<p><strong>[IMPROV-020] No <code>k8s-monitoring-values.yaml</code></strong> — the observability recipe is incomplete without it. The OTel Collector is a manual workaround that works but isn’t in the recipe. Either add the collector deployment to <code>just observability</code> or create a proper Alloy values file.</p>
 </li>
 <li>
-<p><strong><code>just harden</code> untested in this run</strong> — the Docker resource cap was applied in a previous run but <code>systemctl restart docker</code> didn’t fully destroy the cluster (k3d containers auto-restarted). This is a risk: the cap may not survive a Docker daemon upgrade or host reboot if the drop-in isn’t persistent.</p>
+<p><strong>[IMPROV-021] <code>just harden</code> untested in this run</strong> — the Docker resource cap was applied in a previous run but <code>systemctl restart docker</code> didn’t fully destroy the cluster (k3d containers auto-restarted). This is a risk: the cap may not survive a Docker daemon upgrade or host reboot if the drop-in isn’t persistent.</p>
 </li>
 <li>
-<p><strong>No observability for vCluster workloads</strong> — the OTel Collector is in the host cluster’s <code>observability</code> namespace. Agents deploying inside a vCluster need to configure their apps to send OTLP to <code>otel-collector.observability.svc.cluster.local</code> (host cluster DNS). This works but is fragile — it requires hardcoding the host cluster namespace. A better approach: the collector could be deployed inside each vCluster via the provision recipe, or a dedicated collector per vCluster namespace.</p>
+<p><strong>[IMPROV-022] No observability for vCluster workloads</strong> — the OTel Collector is in the host cluster’s <code>observability</code> namespace. Agents deploying inside a vCluster need to configure their apps to send OTLP to <code>otel-collector.observability.svc.cluster.local</code> (host cluster DNS). This works but is fragile — it requires hardcoding the host cluster namespace. A better approach: the collector could be deployed inside each vCluster via the provision recipe, or a dedicated collector per vCluster namespace.</p>
 </li>
 <li>
-<p><strong>vcluster CLI version warning</strong> — v0.35.1 installed, v0.35.2 available. Minor but repeated warnings clutter output.</p>
+<p><strong>[IMPROV-023] vcluster CLI version warning</strong> — v0.35.1 installed, v0.35.2 available. Minor but repeated warnings clutter output.</p>
 </li>
 <li>
-<p><strong>Grafana + Tempo charts deprecated</strong> — both print deprecation warnings on every install. Monitor for replacement charts.</p>
-</li>
-<li>
-<p><strong>k8s-monitoring chart blocks observability recipe</strong> — because <code>set -euo pipefail</code> exits the whole recipe when k8s-monitoring fails, the post-install Grafana ingress never runs. The recipe works for LGTM deployment but leaves the system in an incomplete state.</p>
-</li>
-<li>
-<p><strong><code>grafana-token</code> race condition: health check passes before API is ready</strong> — The <code>grafana-token</code> recipe (justfile:231) polls <code>GET /api/health</code> until it returns 200, but Grafana’s health endpoint can respond 200 before the internal service account API is fully initialized. The subsequent curl to <code>/api/serviceaccounts/search</code> returns an empty body (or the connection resets), and the Python JSON parser at line 241 fails with <code>JSONDecodeError: Expecting value</code>. This causes the entire <code>just observability</code> recipe to fail at the final step — all backends deploy successfully but the <code>.env</code> token is never written. <strong>Reproduction:</strong> fresh cluster, first <code>just observability</code> run. <strong>Workaround:</strong> wait 30–60 seconds and re-run <code>just grafana-token</code>. <strong>Fix:</strong> replace the health-check loop with a readiness check against <code>/api/serviceaccounts/search</code> itself (retry until it returns valid JSON with a <code>serviceAccounts</code> key), or add a longer post-healthcheck sleep.</p>
+<p><strong>[IMPROV-024] <code>grafana-token</code> race condition: health check passes before API is ready</strong> — The <code>grafana-token</code> recipe (justfile:231) polls <code>GET /api/health</code> until it returns 200, but Grafana’s health endpoint can respond 200 before the internal service account API is fully initialized. The subsequent curl to <code>/api/serviceaccounts/search</code> returns an empty body (or the connection resets), and the Python JSON parser at line 241 fails with <code>JSONDecodeError: Expecting value</code>. This causes the entire <code>just observability</code> recipe to fail at the final step — all backends deploy successfully but the <code>.env</code> token is never written. <strong>Reproduction:</strong> fresh cluster, first <code>just observability</code> run. <strong>Workaround:</strong> wait 30–60 seconds and re-run <code>just grafana-token</code>. <strong>Fix:</strong> replace the health-check loop with a readiness check against <code>/api/serviceaccounts/search</code> itself (retry until it returns valid JSON with a <code>serviceAccounts</code> key), or add a longer post-healthcheck sleep.</p>
 </li>
 </ol>
 

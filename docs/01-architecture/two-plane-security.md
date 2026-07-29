@@ -46,15 +46,15 @@ sequenceDiagram
     participant FJ as Forgejo
     participant AG as Agent Plane<br/>(DevContainer, scoped kubeconfig)
 
-    OP->>OP: just provision pool-20
-    OP->>OP: just workspace pool-20
+    OP->>OP: just provision pool-XX
+    OP->>OP: just workspace pool-XX
     Note over OP,AG: Agent starts working on the issue
 
     AG->>FJ: git push (implementation)
     AG->>FJ: comment "/chaos" on issue
     FJ-->>OP: Webhook → IssueComment("/chaos")
 
-    OP->>OP: just chaos-suite pool-20
+    OP->>OP: just chaos-suite pool-XX
     OP->>OP: chaos-run.py verifies deploy, partitions network, kills pods...
 
     alt PASS

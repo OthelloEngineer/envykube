@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ad23b4d7.js";
+            window.path_to_searchindex_js = "searchindex-e0b2e691.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-ba33dcd0.js"></script>
@@ -214,14 +214,14 @@ just pool               # Start the pool manager (auto-claims issues)
 
         subgraph Agents["Agent vClusters"]
             direction LR
-            VC1["pool-20"]
-            VC2["pool-21"]
+            VC1["pool-XX"]
+            VC2["pool-XY"]
         end
     end
 
     subgraph DC["📦 DevContainers"]
-        OC1["pool-20: opencode + kubectl + MCPs"]
-        OC2["pool-21: opencode + kubectl + MCPs"]
+        OC1["pool-XX: opencode + kubectl + MCPs"]
+        OC2["pool-XY: opencode + kubectl + MCPs"]
     end
 
     POOL --&gt;|"just provision"| VC1

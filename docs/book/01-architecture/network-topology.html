@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ad23b4d7.js";
+            window.path_to_searchindex_js = "../searchindex-e0b2e691.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-ba33dcd0.js"></script>
@@ -182,7 +182,7 @@ the user reaches all platform services in a browser:</p>
 <ul>
 <li><code>grafana.platform.localhost</code> → Grafana dashboards</li>
 <li><code>forgejo.platform.localhost</code> → Forgejo Git server</li>
-<li><code>app.pool-20.localhost</code> → An agent’s deployed application (via Traefik host routing)</li>
+<li><code>app.pool-XX.localhost</code> → An agent’s deployed application (via Traefik host routing)</li>
 </ul>
 <p>No <code>/etc/hosts</code> entries, no dnsmasq. The wildcard is provided by systemd-resolved’s
 built-in handling of <code>.localhost</code>.</p>
@@ -215,12 +215,12 @@ Endpoint + Service + Ingress pointing at the container IP</li>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Port</th><th>Formula</th><th>Example (index=20)</th></tr>
+<tr><th>Port</th><th>Formula</th><th>Example (index=XX)</th></tr>
 </thead>
 <tbody>
-<tr><td>vCluster API</td><td><code>30000 + index</code></td><td>30020</td></tr>
-<tr><td>OpenChamber UI</td><td><code>31000 + index</code></td><td>31020</td></tr>
-<tr><td>opencode API</td><td><code>32000 + index</code></td><td>32020</td></tr>
+<tr><td>vCluster API</td><td><code>30000 + index</code></td><td>30000+XX</td></tr>
+<tr><td>OpenChamber UI</td><td><code>31000 + index</code></td><td>31000+XX</td></tr>
+<tr><td>opencode API</td><td><code>32000 + index</code></td><td>32000+XX</td></tr>
 </tbody>
 </table>
 </div>

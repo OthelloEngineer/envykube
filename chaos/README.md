@@ -7,7 +7,7 @@ live in `charts/chaos` (installed *inside* the agent's vCluster).
 > This file covers **writing and reading scenarios**. For the whole picture — why the gate
 > exists, why Chaos Mesh is not installed in agent vClusters, how the lifecycle and its three
 > enforcement layers fit together, the verification log and the known gaps — see
-> **`../CHAOS-TESTING.md`**.
+> **`../docs/02-lifecycle/chaos-gate.md`** and **`../docs/03-components/chaos-kit.md`**.
 
 ## Why deterministic and not a chaos monkey
 

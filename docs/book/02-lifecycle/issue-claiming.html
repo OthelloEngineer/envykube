@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ad23b4d7.js";
+            window.path_to_searchindex_js = "../searchindex-e0b2e691.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-ba33dcd0.js"></script>
@@ -177,17 +177,28 @@
                         <h1 id="issue-claiming"><a class="header" href="#issue-claiming">Issue Claiming</a></h1>
 <p>How a <code>ready</code>-labeled Forgejo issue gets claimed by an agent.</p>
 <h2 id="flow"><a class="header" href="#flow">Flow</a></h2>
+<p>Issue detection has two paths: the <strong>reconciler</strong> (primary, always active) polls
+Forgejo every <code>pollInterval</code> seconds. An optional <strong>webhook relay</strong> (<code>relay.rs</code>) listens
+on <code>:30990</code> and translates Forgejo webhooks into the same events, but no webhook is
+currently registered because the Forgejo container cannot route back into the host.
+The flow below shows the primary polling path.</p>
 <pre class="mermaid">sequenceDiagram
     participant Reconciler
+    participant Relay as Relay (:30990)
     participant Bus
     participant IssueClaimer
     participant Forgejo
     participant VCluster
     participant Agent
 
+    Note over Reconciler,Relay: Primary path: polling (webhook relay is optional accelerator)
+
     Reconciler-&gt;&gt;Forgejo: poll for open, ready-labeled issues
     Forgejo--&gt;&gt;Reconciler: issue found
     Reconciler-&gt;&gt;Bus: publish Event::IssueLabeled { label: "ready" }
+
+    Note over Relay: Alternative: Forgejo webhook → relay (not currently registered)
+
     Bus--&gt;&gt;IssueClaimer: deliver event
 
     IssueClaimer-&gt;&gt;IssueClaimer: guard against double-claim (find_by_issue)
@@ -203,7 +214,7 @@
 
         alt Workspace fails
             VCluster--&gt;&gt;IssueClaimer: failure
-            IssueClaimer-&gt;&gt;IssueClaimer: set member status to Failed
+            IssueClaimer-&gt;&gt;IssueClaimer: set member status to WorkspaceFailed
             IssueClaimer-&gt;&gt;Forgejo: post "workspace setup failed"
         else Workspace succeeds
             VCluster--&gt;&gt;IssueClaimer: workspace ready
@@ -216,8 +227,27 @@
     end
 </pre>
 
-<h2 id="reconciler-polling"><a class="header" href="#reconciler-polling">Reconciler Polling</a></h2>
-<p>The reconciler polls Forgejo every <code>pollInterval</code> seconds (default 10s) for open issues with the <code>ready</code> label. When found, it publishes <code>Event::IssueLabeled { label: "ready" }</code> on the internal event bus.</p>
+<h2 id="event-sources"><a class="header" href="#event-sources">Event Sources</a></h2>
+<p>Events flow from two sources into the broadcast bus, but only one is active in
+practice:</p>
+<ol>
+<li>
+<p><strong>Reconciler (polling, primary)</strong> — polls Forgejo every <code>pollInterval</code> seconds
+(default 10s) for open issues with the <code>ready</code> label, plus comments, PRs, and
+reviews on claimed issues. This is the primary path because Forgejo sits on the
+k3d Docker network with no stable route back to the host. Polling costs a handful
+of requests per tick and requires no container networking at all.</p>
+</li>
+<li>
+<p><strong>Relay (webhook, optional accelerator)</strong> — an axum HTTP server on <code>:30990</code>
+(<code>relay.rs</code>) that translates Forgejo webhook payloads into the same <code>Event</code>
+variants. Currently no webhook is registered on the Forgejo repo because
+Forgejo cannot reach <code>host:30990</code> from within Docker. If the networking gap
+is bridged (e.g., <code>--add-host</code> or a sidecar proxy), the relay provides
+sub-second event latency.</p>
+</li>
+</ol>
+<p>Both publish to the same <code>Bus</code>; listeners don’t distinguish the source.</p>
 <h2 id="double-claim-guard"><a class="header" href="#double-claim-guard">Double-Claim Guard</a></h2>
 <p>Before reserving a member, the <code>issue_claimer</code> checks <code>find_by_issue</code> on the shared state. This queries all members with status <code>Claiming</code> or <code>Claimed</code> to ensure no member already holds this issue.</p>
 <h2 id="member-reservation"><a class="header" href="#member-reservation">Member Reservation</a></h2>
@@ -241,7 +271,7 @@
 <li>Writes agent credentials to <code>/workspace/.forgejo</code> (sourced by the agent’s prompts)</li>
 <li>Builds and launches the DevContainer</li>
 </ol>
-<p>If workspace setup fails, the member is set to <code>Failed</code> and the pool refiller creates a replacement on the next tick.</p>
+<p>If workspace setup fails, the member is set to <code>WorkspaceFailed</code> and the pool refiller creates a replacement on the next tick.</p>
 <h2 id="initial-prompt"><a class="header" href="#initial-prompt">Initial Prompt</a></h2>
 <p>After claiming, the pool manager sends the agent its initial prompt via the opencode API. The prompt has 6 ordered steps:</p>
 <ol>

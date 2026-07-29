@@ -111,16 +111,16 @@ flowchart TB
         end
 
         subgraph Agents["Agent vClusters — Layer 3"]
-            VC1["pool-20: own API, CRDs, CoreDNS"]
-            VC2["pool-21: own API, CRDs, CoreDNS"]
+            VC1["pool-XX: own API, CRDs, CoreDNS"]
+            VC2["pool-XY: own API, CRDs, CoreDNS"]
         end
 
         PLATFORM["platform: Forgejo → Traefik routing"]
     end
 
     subgraph DC["📦 DevContainers — Layer 4"]
-        OC1["pool-20: opencode + kubectl + MCPs"]
-        OC2["pool-21: opencode + kubectl + MCPs"]
+        OC1["pool-XX: opencode + kubectl + MCPs"]
+        OC2["pool-XY: opencode + kubectl + MCPs"]
     end
 
     POOL -->|"just provision"| VC1
@@ -228,7 +228,7 @@ Two DNS zones coexist, each serving a different purpose:
 
 | Pattern | Purpose | Example |
 |---|---|---|
-| `*.localhost` | Browser access, Traefik host routing | `app.pool-20.localhost` |
+| `*.localhost` | Browser access, Traefik host routing | `app.pool-XX.localhost` |
 | `*.svc.cluster.local` | Pod-to-pod within cluster (FULL FQDN only) | `otel-collector.observability.svc.cluster.local` |
 
 Browser DNS resolution: `*.localhost` → systemd-resolved wildcard → `127.0.0.1`.

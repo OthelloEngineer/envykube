@@ -20,7 +20,7 @@ pool-manager --config scripts/pool-config.json
 | Key | Example | Purpose |
 |-----|---------|---------|
 | `minAvailable` | `3` | Minimum idle vClusters kept warm |
-| `poolBase` | `20` | First index for pool member naming |
+| `poolBase` | `20` | First index for pool member naming; each member is named `pool-{index}` starting at this value |
 | `repo` | `adminadmin/board-integration-test` | Tracked Forgejo repo |
 | `pollInterval` | `10` | Reconciler tick interval in seconds |
 | `stateDir` | `~/.local/share/agent-pool` | Persistence directory |

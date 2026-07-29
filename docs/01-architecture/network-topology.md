@@ -9,7 +9,7 @@ the user reaches all platform services in a browser:
 
 - `grafana.platform.localhost` → Grafana dashboards
 - `forgejo.platform.localhost` → Forgejo Git server
-- `app.pool-20.localhost` → An agent's deployed application (via Traefik host routing)
+- `app.pool-XX.localhost` → An agent's deployed application (via Traefik host routing)
 
 No `/etc/hosts` entries, no dnsmasq. The wildcard is provided by systemd-resolved's
 built-in handling of `.localhost`.
@@ -51,11 +51,11 @@ Browser → :80 (Traefik) → {Host header match} → {vCluster workload or Forg
 
 Each agent's vCluster API server is exposed on a deterministic NodePort:
 
-| Port | Formula | Example (index=20) |
+| Port | Formula | Example (index=XX) |
 |---|---|---|
-| vCluster API | `30000 + index` | 30020 |
-| OpenChamber UI | `31000 + index` | 31020 |
-| opencode API | `32000 + index` | 32020 |
+| vCluster API | `30000 + index` | 30000+XX |
+| OpenChamber UI | `31000 + index` | 31000+XX |
+| opencode API | `32000 + index` | 32000+XX |
 
 The NodePort is pinned by patching the vCluster Service after creation
 (`kubectl patch svc <name> --type merge`). Kubeconfigs are **static** — the

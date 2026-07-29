@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ad23b4d7.js";
+            window.path_to_searchindex_js = "../searchindex-e0b2e691.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-ba33dcd0.js"></script>
@@ -220,15 +220,15 @@ via the reconciler. It alone holds the Forgejo admin token and the host kubeconf
     participant FJ as Forgejo
     participant AG as Agent Plane&lt;br/&gt;(DevContainer, scoped kubeconfig)
 
-    OP-&gt;&gt;OP: just provision pool-20
-    OP-&gt;&gt;OP: just workspace pool-20
+    OP-&gt;&gt;OP: just provision pool-XX
+    OP-&gt;&gt;OP: just workspace pool-XX
     Note over OP,AG: Agent starts working on the issue
 
     AG-&gt;&gt;FJ: git push (implementation)
     AG-&gt;&gt;FJ: comment "/chaos" on issue
     FJ--&gt;&gt;OP: Webhook → IssueComment("/chaos")
 
-    OP-&gt;&gt;OP: just chaos-suite pool-20
+    OP-&gt;&gt;OP: just chaos-suite pool-XX
     OP-&gt;&gt;OP: chaos-run.py verifies deploy, partitions network, kills pods...
 
     alt PASS
