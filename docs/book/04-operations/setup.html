@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -230,6 +230,7 @@ sudo systemctl restart NetworkManager
 <pre><code class="language-bash">k3d cluster create agent-platform \
   --servers 1 --agents 2 \
   --servers-memory 4g --agents-memory 12g \
+  --registry-config registries.yaml \
   --port "80:80@loadbalancer" \
   --port "443:443@loadbalancer" \
   --port "30000-30050:30000-30050@server:0"
@@ -239,6 +240,9 @@ sudo systemctl restart NetworkManager
 <li><code>30000-30050@server:0</code> → pre-published NodePort range for per-agent vCluster API
 access (51 concurrent agents; widen as needed).</li>
 <li>Traefik ships enabled as the shared ingress controller.</li>
+<li><code>--registry-config registries.yaml</code> → containerd mirror so k3s nodes pull agent
+images from Forgejo’s container registry over plain HTTP (Forgejo serves the
+registry without TLS; see <a href="#just-forgejo--start-the-local-git-server"><code>just forgejo</code></a>).</li>
 <li>Context is now <code>k3d-agent-platform</code>. Keep it and the Docker socket on the host only.</li>
 </ul>
 <h2 id="just-harden--cap-docker-resources"><a class="header" href="#just-harden--cap-docker-resources"><code>just harden</code> — Cap Docker resources</a></h2>
@@ -257,6 +261,14 @@ place every container under it. Does not restart Docker if a cluster is already 
 network, then installs <code>charts/platform</code> to route it through host Traefik. Accessible
 at <code>http://forgejo.platform.localhost</code>.</p>
 <p>Agents clone from here, push changes for review. No external auth needed.</p>
+<p><strong>Forgejo is also the platform’s container registry.</strong> Its OCI API listens on
+<code>:3000</code> without TLS; the bootstrap registry mirror lets node containerd pull from it.
+Because Forgejo’s registry auth redirects to <code>http://forgejo.localhost:3000</code>
+(<code>ROOT_URL</code>), the recipe also pins <code>forgejo.localhost</code> in each node’s <code>/etc/hosts</code> so
+the auth token endpoint resolves. Agents push images via the OCI API (no Docker
+socket on the platform) and reference them as <code>forgejo:3000/&lt;owner&gt;/&lt;image&gt;:&lt;tag&gt;</code>;
+pulls need an <code>imagePullSecret</code> with Forgejo credentials, or anonymous package
+access enabled.</p>
 <h2 id="just-observability--deploy-the-lgtm-stack"><a class="header" href="#just-observability--deploy-the-lgtm-stack"><code>just observability</code> — Deploy the LGTM stack</a></h2>
 <pre><code class="language-bash">just observability
 </code></pre>
@@ -304,14 +316,14 @@ for in-container access) and <code>&lt;name&gt;.host.yaml</code> (uses <code>127
 <h3 id="just-workspace"><a class="header" href="#just-workspace"><code>just workspace</code></a></h3>
 <pre><code class="language-bash">just workspace &lt;agent-name&gt; &lt;index&gt; &lt;forgejo-repo-url&gt;
 </code></pre>
-<p>Clones the repo from Forgejo, sets up the DevContainer, generates a per-agent
-<code>opencode.json</code> with MCP servers pointing at the agent’s vCluster, builds the
+<p>Clones the repo from Forgejo, sets up the DevContainer, generates the per-agent
+goose config with MCP servers pointing at the agent’s vCluster, builds the
 DevContainer image, and launches the container.</p>
 <h3 id="just-deprovision"><a class="header" href="#just-deprovision"><code>just deprovision</code></a></h3>
 <pre><code class="language-bash">just deprovision &lt;agent-name&gt;
 </code></pre>
 <p>Tears down the agent: deletes the vCluster, host namespace, static kubeconfigs,
-opencode config, and git workspace clone. Every step is best-effort so a
+goose config, and git workspace clone. Every step is best-effort so a
 partially-provisioned agent still cleans up. Name is validated as a DNS label
 (<code>^[a-z0-9]([a-z0-9-]*[a-z0-9])?$</code>) before any destructive step.</p>
 <h2 id="optional-watch-dashboards"><a class="header" href="#optional-watch-dashboards">Optional: watch-dashboards</a></h2>

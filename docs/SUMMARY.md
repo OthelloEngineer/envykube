@@ -50,12 +50,12 @@
 - [Feature List](06-reference/feature-list.md) — every built, planned and not-built feature
 - [Chaos Scenarios](06-reference/chaos-scenarios.md) — all 10 scenarios with teaches/requires/catches
 - [Event Catalog](06-reference/event-catalog.md) — every Event variant with fields, source, and consumers
-- [API Endpoints](06-reference/api-endpoints.md) — Forgejo, OpenCode, Relay, Grafana endpoints
+- [API Endpoints](06-reference/api-endpoints.md) — Forgejo, goose ACP, Relay, Grafana endpoints
 - [Dependencies](06-reference/dependencies.md) — every external dependency grouped by category
 
 # Appendix
 
 - [Environment Idea](07-appendix/environment-idea.md) — original concept sketch
-- [Harness Evaluation](07-appendix/harness-evaluation.md) — OpenCode alternatives scored on remote API, sovereignty, permissions, traceability; OpenHands recommendation and harness-agnostic trait proposal
+- [Harness Evaluation](07-appendix/harness-evaluation.md) — harness alternatives scored on remote API, sovereignty, permissions, traceability; OpenHands recommendation and harness-agnostic trait proposal
 - [Improvements](07-appendix/improvements.md) — known issues and planned fixes
 - [Vision](07-appendix/vision.md) — project vision and goals

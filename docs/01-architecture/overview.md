@@ -10,14 +10,14 @@ chaos-testing gate before any work goes to review.
 
 The agent's execution sandbox. A DevContainer with:
 
-- **opencode** CLI (the agent harness)
+- **goose** CLI (the agent harness)
 - **kubectl** (scoped to its vCluster via static kubeconfig)
 - **helm** (for deploying workloads)
 - **MCP servers**: Grafana (query telemetry) + Kubernetes (cluster ops)
 - **No Docker socket** — agents push code to Forgejo, not images
 
 The DevContainer is built per-agent by `just workspace`. Ports are deterministic:
-OpenChamber UI at `31000 + index`, opencode API at `32000 + index`. The kubeconfig
+goose ACP at `32000 + index`. The kubeconfig
 is static (CA embedded, no live proxy) and targets `host.docker.internal` at the
 agent's pinned NodePort.
 
@@ -119,8 +119,8 @@ flowchart TB
     end
 
     subgraph DC["📦 DevContainers — Layer 4"]
-        OC1["pool-XX: opencode + kubectl + MCPs"]
-        OC2["pool-XY: opencode + kubectl + MCPs"]
+        OC1["pool-XX: goose + kubectl + MCPs"]
+        OC2["pool-XY: goose + kubectl + MCPs"]
     end
 
     POOL -->|"just provision"| VC1
@@ -145,7 +145,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     subgraph L4["Layer 4 — Agent DevContainer"]
-        OP[opencode CLI]
+        OP[goose CLI]
         KC[kubectl]
         HM[helm]
         GR[Grafana MCP]
@@ -201,7 +201,7 @@ sequenceDiagram
     participant MIMIR as Mimir<br/>(metrics)
     participant GRAF as Grafana
     participant MCP as Grafana MCP Server<br/>(in DevContainer)
-    participant AGENT as opencode Agent<br/>(in DevContainer)
+    participant AGENT as goose Agent<br/>(in DevContainer)
 
     APP->>OTEL: OTLP gRPC<br/>otel-collector.observability.svc.cluster.local:4317
     Note over APP,OTEL: vCluster CoreDNS resolves FQDN<br/>via replicated Service

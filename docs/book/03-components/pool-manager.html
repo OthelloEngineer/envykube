@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -208,7 +208,7 @@ CLI flag is <code>--config</code>, defaulting to <code>scripts/pool-config.json<
 <tr><th>Module</th><th>File</th><th>Role</th></tr>
 </thead>
 <tbody>
-<tr><td><code>agent</code></td><td><code>agent.rs</code></td><td>OpenCode serve API client — session creation, prompt delivery, health checks</td></tr>
+<tr><td><code>agent</code></td><td><code>agent.rs</code></td><td>goose client — named per-issue session delivery via <code>docker exec goose run</code>, JSON structured output, port-based liveness</td></tr>
 <tr><td><code>config</code></td><td><code>config.rs</code></td><td>Loads and deserialises <code>pool-config.json</code></td></tr>
 <tr><td><code>event</code></td><td><code>event.rs</code></td><td>Type-safe event enum, <code>Bus</code> wrapper around <code>broadcast::channel</code></td></tr>
 <tr><td><code>forgejo</code></td><td><code>forgejo.rs</code></td><td>Forgejo REST API client — labels, issues, PRs, reviews, comments, user management</td></tr>

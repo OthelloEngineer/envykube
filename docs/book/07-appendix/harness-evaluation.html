@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -531,6 +531,26 @@ does it require a follow-up <code>GET /conversations/{id}/events</code> per noti
 <li><a href="https://agentclientprotocol.com/">Agent Client Protocol</a></li>
 <li><a href="https://gist.github.com/asermax/4fb2be4f6f1fc0d6be1e3966b6e2bb91">Harness comparison gist</a></li>
 </ul>
+<h2 id="outcome--goose-migration-2026-08"><a class="header" href="#outcome--goose-migration-2026-08">Outcome — goose migration (2026-08)</a></h2>
+<p>The goose migration described in this evaluation landed (see the git history “before
+goose migration” tag). What was validated end-to-end:</p>
+<ul>
+<li>Named, persistent, SQLite-backed sessions with per-issue naming (<code>pool-&lt;index&gt;-i&lt;issue&gt;</code>),
+resume-by-name, <code>--output-format json</code> (status/tokens/cost), and exportable transcripts
+(<code>goose session export -n &lt;name&gt;</code>) — closing the “programmatic sessions invisible to the
+UI” gap from the traceability table.</li>
+<li>Native OTel export (HTTP/protobuf) to the collector NodePort <strong>30049</strong> → metrics in
+Mimir (<code>goose_session_starts</code>, <code>goose_cli_commands</code>, <code>goose_session_tokens</code>, …), traces
+in Tempo, logs in Loki — replacing the fork-only <code>@devtheops/opencode-plugin-otel</code>.</li>
+<li><code>mcp-grafana</code> and <code>kubectl-mcp-server</code> load unchanged as stdio extensions (with
+<code>args: []</code>; kubectl-mcp pinned to a compatible tool/server pair).</li>
+<li><code>goose serve</code> (ACP over HTTP/WS + per-agent secret) on the same 32000+index ports the
+opencode API used; <code>/status</code> for liveness.</li>
+<li>The pool-manager sends prompts with <code>docker exec -w /workspace &lt;c&gt; goose run -q -r -n &lt;session&gt; -t &lt;text&gt; --output-format json</code>, serialized per agent, falling back to a fresh
+session when resume reports “No session found”.</li>
+</ul>
+<p>The operator harness remains on opencode; a goose relay and goose-side permission deny
+rules (port-forward etc.) are follow-up work.</p>
 
                     </main>
 

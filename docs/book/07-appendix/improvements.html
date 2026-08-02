@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -248,8 +248,8 @@ but will stop receiving updates.</p>
 <hr>
 <h2 id="design--architecture"><a class="header" href="#design--architecture">Design / Architecture</a></h2>
 <h3 id="improv-008-srv-paths-require-root"><a class="header" href="#improv-008-srv-paths-require-root">[IMPROV-008] <code>/srv/</code> paths require root</a></h3>
-<p><code>kubeconfigs</code> and <code>opencodes</code> were hardcoded to <code>/srv/agent-kubeconfigs</code> and
-<code>/srv/agent-opencode</code>. These require root to create. Changed to
+<p><code>kubeconfigs</code> and goose configs were hardcoded to <code>/srv/agent-kubeconfigs</code> and
+<code>/srv/agent-goose</code>. These require root to create. Changed to
 <code>$HOME/.local/share/</code> for user-writable paths, but this diverges from the
 PLATFORM-SETUP.md design (which assumes a harness service running as root).</p>
 <h3 id="improv-009-hostdockerinternal-only-works-inside-containers"><a class="header" href="#improv-009-hostdockerinternal-only-works-inside-containers">[IMPROV-009] <code>host.docker.internal</code> only works inside containers</a></h3>
@@ -271,8 +271,8 @@ access control (LBAC) scoping per agent namespace. Any agent with the token
 can query all telemetry.</p>
 <h3 id="improv-013-k8sgpt-needs-separate-ai-backend"><a class="header" href="#improv-013-k8sgpt-needs-separate-ai-backend">[IMPROV-013] k8sgpt needs separate AI backend</a></h3>
 <p><code>k8sgpt serve --mcp</code> requires its own AI provider configuration (OpenAI key,
-Ollama, etc.) — it doesn’t piggyback on OpenCode’s model. The Kubernetes MCP
-server (<code>kubectl-mcp-server</code>) is a better fit since OpenCode provides the
+Ollama, etc.) — it doesn’t piggyback on goose’s model. The Kubernetes MCP
+server (<code>kubectl-mcp-server</code>) is a better fit since goose provides the
 reasoning.</p>
 <h3 id="improv-014-agent-isolation--networkpolicy-vs-ciliumnetworkpolicy"><a class="header" href="#improv-014-agent-isolation--networkpolicy-vs-ciliumnetworkpolicy">[IMPROV-014] Agent isolation — NetworkPolicy vs CiliumNetworkPolicy</a></h3>
 <p><code>CiliumNetworkPolicy</code> was tested end-to-end on the Cilium cluster (VALID=True).

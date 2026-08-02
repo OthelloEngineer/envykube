@@ -31,7 +31,7 @@ pool-manager --config scripts/pool-config.json
 
 | Module | File | Role |
 |--------|------|------|
-| `agent` | `agent.rs` | OpenCode serve API client — session creation, prompt delivery, health checks |
+| `agent` | `agent.rs` | goose client — named per-issue session delivery via `docker exec goose run`, JSON structured output, port-based liveness |
 | `config` | `config.rs` | Loads and deserialises `pool-config.json` |
 | `event` | `event.rs` | Type-safe event enum, `Bus` wrapper around `broadcast::channel` |
 | `forgejo` | `forgejo.rs` | Forgejo REST API client — labels, issues, PRs, reviews, comments, user management |

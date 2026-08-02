@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -252,9 +252,10 @@ provisioning enabled. Accessible at <code>http://grafana.platform.localhost</cod
 <p>This FQDN works inside the vCluster because the OTel Collector Service is
 replicated into each vCluster’s <code>observability</code> namespace during <code>just provision</code>
 (<code>networking.replicateServices.fromHost</code> in <code>values/vcluster.yaml</code>).</p>
-<p>The opencode agent itself exports telemetry via the <code>@devtheops/opencode-plugin-otel</code>
-plugin, configured in the per-agent <code>opencode.json</code> to send OTLP to
-<code>http://host.docker.internal:30417</code> (gRPC, from the DevContainer to the host).</p>
+<p>The goose agent exports telemetry via goose’s native OpenTelemetry export (config key
+<code>otel_exporter_otlp_endpoint</code>), configured in the per-agent goose config to send OTLP
+over HTTP to the collector at NodePort 30049 — <code>http://host.docker.internal:30049</code>
+from the DevContainer.</p>
 <h2 id="dashboard-sync"><a class="header" href="#dashboard-sync">Dashboard Sync</a></h2>
 <p>Agents do <strong>not</strong> create dashboards through the Grafana API. Instead:</p>
 <ol>

@@ -218,7 +218,7 @@ async fn execute(
                  Remember: pushing new commits after this pass invalidates it — the PR is what locks the pass in.",
                 repo = repo, n = issue.0
             );
-            agent.create_and_send(index, name, &prompt).await;
+            agent.create_and_send(index, &Agent::issue_session(index, issue.0), &prompt).await;
         }
         1 => {
             set_verdict(&forgejo, cfg, repo, issue, false).await;
@@ -242,7 +242,7 @@ async fn execute(
                  After 5 failed runs the gate stops and asks for a human.",
                 fj_url = "http://forgejo:3000", repo = repo, n = issue.0
             );
-            agent.create_and_send(index, name, &prompt).await;
+            agent.create_and_send(index, &Agent::issue_session(index, issue.0), &prompt).await;
         }
         _ => {
             // Exit 2 (or a crash) is the harness failing, not the code. Do not label the work

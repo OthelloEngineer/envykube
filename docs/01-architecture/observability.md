@@ -88,9 +88,10 @@ This FQDN works inside the vCluster because the OTel Collector Service is
 replicated into each vCluster's `observability` namespace during `just provision`
 (`networking.replicateServices.fromHost` in `values/vcluster.yaml`).
 
-The opencode agent itself exports telemetry via the `@devtheops/opencode-plugin-otel`
-plugin, configured in the per-agent `opencode.json` to send OTLP to
-`http://host.docker.internal:30417` (gRPC, from the DevContainer to the host).
+The goose agent exports telemetry via goose's native OpenTelemetry export (config key
+`otel_exporter_otlp_endpoint`), configured in the per-agent goose config to send OTLP
+over HTTP to the collector at NodePort 30049 — `http://host.docker.internal:30049`
+from the DevContainer.
 
 ## Dashboard Sync
 

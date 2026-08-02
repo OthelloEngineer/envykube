@@ -7,7 +7,7 @@ Complete inventory of platform features.
 - Per-agent isolated vClusters via vcluster CLI
 - ResourceQuota + LimitRange per namespace (enforced at provision time)
 - Static kubeconfig via pinned NodePort (host.docker.internal + 127.0.0.1 variants)
-- DevContainers with per-agent opencode config and skills
+- DevContainers with per-agent goose config and skills
 - Forgejo Git server (local, docker network-routed through Traefik)
 - Ephemeral agent identities (pool-N user, API token, write access to repo)
 - Issue → agent claiming (ready label triggers claimer)
@@ -24,15 +24,15 @@ Complete inventory of platform features.
   - Push invalidation (`PullRequestSynchronized` clears `chaos-passed`)
 - Fault webhook (ConfigMap-based, Bun runtime, zero-privilege admission faults)
 - Toxiproxy (userspace TCP proxy for latency injection, no NET_ADMIN)
-- OpenChamber web UI (per-agent, port 31000+index)
+- goose Desktop connected to the per-agent goose ACP server (port 32000+index)
 - NetworkPolicy isolation (`just network-policy <name>`)
 - Webhook relay (axum server on port 30990, Forgejo webhook → `Event`)
 - Polling reconciler (periodic Forgejo API poll, publishes `ReconciliationTick`)
 - Health monitor (checks agent liveness, nudges stalled agents)
 - Justfile operator interface (`provision`, `workspace`, `deprovision`, `chaos-suite`,
   `sync-dashboards`, etc.)
-- OpenCode relay (aggregates all agent opencode servers behind port 30999)
-- Operator OpenCode server (host-level permissions, custom tools for just recipes)
+- Goose relay (planned follow-up work — not yet implemented)
+- Operator opencode server (host-level permissions, custom tools for just recipes)
 
 ## Planned / Experimental
 

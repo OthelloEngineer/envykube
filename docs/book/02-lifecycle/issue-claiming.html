@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -222,7 +222,7 @@ The flow below shows the primary polling path.</p>
             IssueClaimer-&gt;&gt;IssueClaimer: set member status to Claimed
             IssueClaimer-&gt;&gt;Bus: publish Event::MemberClaimed
             IssueClaimer-&gt;&gt;Forgejo: post as agent: "Issue #N claimed by pool-N. Workspace ready, agent starting work."
-            IssueClaimer-&gt;&gt;Agent: send initial prompt via opencode API
+            IssueClaimer-&gt;&gt;Agent: send initial prompt into goose session (pool-&lt;index&gt;-i&lt;issue&gt;)
         end
     end
 </pre>
@@ -273,7 +273,8 @@ sub-second event latency.</p>
 </ol>
 <p>If workspace setup fails, the member is set to <code>WorkspaceFailed</code> and the pool refiller creates a replacement on the next tick.</p>
 <h2 id="initial-prompt"><a class="header" href="#initial-prompt">Initial Prompt</a></h2>
-<p>After claiming, the pool manager sends the agent its initial prompt via the opencode API. The prompt has 6 ordered steps:</p>
+<p>After claiming, the pool manager sends the agent its initial prompt into its goose
+session (<code>pool-&lt;index&gt;-i&lt;issue&gt;</code>). The prompt has 6 ordered steps:</p>
 <ol>
 <li><strong>Source credentials</strong>: <code>source /workspace/.forgejo</code></li>
 <li><strong>Create branch</strong>: <code>git checkout -b issue-{n}</code></li>

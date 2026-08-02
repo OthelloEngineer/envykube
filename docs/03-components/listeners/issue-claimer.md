@@ -45,7 +45,7 @@ work."
 ## Initial Prompt
 
 The `send_initial_prompt()` function constructs and delivers the full six-step workflow
-to the agent's OpenCode session. The prompt structure:
+into the agent's per-issue goose session (`pool-<index>-i<issue>`). The prompt structure:
 
 ```
 You are pool-{index}, assigned to issue #{n} in {repo}: "{title}".

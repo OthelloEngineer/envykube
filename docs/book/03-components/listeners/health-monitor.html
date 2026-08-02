@@ -35,7 +35,7 @@
             const path_to_root = "../../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-fc407396.js"></script>
@@ -191,7 +191,7 @@ it runs once per ~30 seconds (3 × 10s poll interval).</p>
 <li>If not alive → proceed to nudge logic</li>
 </ol>
 <p><code>is_alive()</code> retries the session creation endpoint; if it returns a session ID, the
-agent’s OpenCode serve is reachable and responsive.</p>
+agent’s goose ACP port is published (the DevContainer is up).</p>
 <h2 id="nudge-logic"><a class="header" href="#nudge-logic">Nudge Logic</a></h2>
 <p>When an agent is not alive, the monitor first checks whether a PR already exists for
 the issue (via <code>find_related_pr()</code>). If a PR exists, the monitor does nothing — the

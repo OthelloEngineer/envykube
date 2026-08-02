@@ -177,7 +177,7 @@ async fn block(
             .find(|m| m.issue == Some(issue))
             .map(|m| (m.name.clone(), m.index))
     };
-    let Some((name, index)) = member else { return };
+    let Some((_name, index)) = member else { return };
 
     let prompt = format!(
         "Your PR for issue #{n} was opened before the chaos suite passed, so it is blocked. \
@@ -185,5 +185,5 @@ async fn block(
          Do not try to merge until the report says PASS.",
         n = issue.0
     );
-    agent.create_and_send(index, &name, &prompt).await;
+    agent.create_and_send(index, &Agent::issue_session(index, issue.0), &prompt).await;
 }

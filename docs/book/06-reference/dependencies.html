@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -193,7 +193,7 @@ config.</li>
 (<code>/etc/systemd/system/k3dcap.slice</code>).</li>
 <li><strong>systemd-resolved</strong> — wildcard DNS resolution (<code>*.localhost</code> → 127.0.0.1).</li>
 <li><strong>python3</strong> — runs <code>scripts/chaos-run.py</code>, <code>scripts/sync-dashboards.py</code>,
-<code>scripts/oc-relay.py</code>, and inline Python in justfile recipes.</li>
+and inline Python in justfile recipes.</li>
 <li><strong>PyYAML</strong> (Python) — YAML parsing for chaos-run.py (reads scenarios and
 <code>.chaos.yaml</code>).</li>
 <li><strong>Cilium CLI</strong> (optional) — Cilium CNI management (experimental
@@ -241,10 +241,11 @@ needed).</li>
 <li><strong>Mimir monolithic</strong> — metrics store deployed via <code>charts/observability</code>. One
 deployment, no microservice sprawl.</li>
 </ul>
-<h2 id="opencode-plugins"><a class="header" href="#opencode-plugins">OpenCode Plugins</a></h2>
+<h2 id="goose-telemetry"><a class="header" href="#goose-telemetry">Goose Telemetry</a></h2>
 <ul>
-<li><strong>@devtheops/opencode-plugin-otel</strong> — OpenCode OTel plugin. Exports token usage,
-tool calls, session costs as OTLP to the collector.</li>
+<li><strong>goose’s native OpenTelemetry export</strong> (config key <code>otel_exporter_otlp_endpoint</code>) —
+exports session metrics (tokens, costs) as OTLP over HTTP to the collector at
+NodePort 30049.</li>
 </ul>
 <h2 id="documentation"><a class="header" href="#documentation">Documentation</a></h2>
 <ul>

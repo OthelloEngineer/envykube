@@ -38,7 +38,7 @@ The `block()` function:
 1. Posts a `REQUEST_CHANGES` review on the PR as the operator (admin):
    - "This PR cannot go to review yet — issue #N does not carry `chaos-passed`."
    - Prompts the agent to comment `/chaos` on the issue
-2. Sends the agent a prompt via OpenCode: "Your PR for issue #N was opened before the
+2. Sends the agent a prompt into its goose session: "Your PR for issue #N was opened before the
    chaos suite passed, so it is blocked…"
 
 ## Three-Layer Enforcement

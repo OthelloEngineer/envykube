@@ -81,7 +81,7 @@ The `pr_monitor` listener watches for `PullRequestReview` events from the reconc
 
 ## Health Monitor
 
-The `health_monitor` listener runs on every 3rd `ReconciliationTick`. For each claimed member, it checks whether the agent's opencode API is alive.
+The `health_monitor` listener runs on every 3rd `ReconciliationTick`. For each claimed member, it checks whether the agent's goose ACP server is alive.
 
 If the agent is not responding and no PR exists for the issue:
 

@@ -26,7 +26,7 @@ Grouped reference of all recipes in the `justfile`. Run `just` with no arguments
 | `grafana-token` | Mint the Grafana service-account token agents authenticate with and write it into `.env` |
 | `sync-dashboards` | Pull agent-created dashboard ConfigMaps from vClusters and push them to Grafana |
 | `watch-dashboards` | Continuous dashboard sync — runs `sync-dashboards` in a loop every 10s |
-| `opencode-relay` | Aggregate all agent opencode API servers behind one port (localhost:30999) |
+| `opencode-relay` | Removed — the relay script was never committed; a goose relay is planned follow-up work |
 | `operator` | Run the operator opencode server on port 30998 with custom tools |
 
 ## Pool Management
@@ -42,12 +42,12 @@ Grouped reference of all recipes in the `justfile`. Run `just` with no arguments
 | Recipe | Description |
 |--------|-------------|
 | `provision` | Create a vCluster + ResourceQuota + pinned NodePort + static kubeconfig |
-| `workspace` | Clone repo from Forgejo and launch a DevContainer for an agent |
-| `ui` | Open the OpenChamber web UI for an agent (or restart it if needed) |
+| `workspace` | Clone repo from Forgejo, generate the per-agent goose config, and launch a DevContainer for an agent |
+| `ui` | Restart the agent's goose ACP server (connect goose Desktop via the URL + secret printed by `just workspace`) |
 | `network-policy` | Apply default-deny cross-agent NetworkPolicy (works with any CNI; toggle with `false`) |
 | `netpol` | Apply CiliumNetworkPolicy for an agent (requires Cilium dataplane) |
 | `kubeconfig` | Re-export an agent's static kubeconfig (reads the pinned NodePort back from the svc) |
-| `deprovision` | Tear down an agent (vCluster + namespace + kubeconfig + opencode config + DevContainer) |
+| `deprovision` | Tear down an agent (vCluster + namespace + kubeconfig + goose config + DevContainer) |
 
 ## Chaos Gate
 

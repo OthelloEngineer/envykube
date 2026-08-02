@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc407396.js"></script>
@@ -221,8 +221,8 @@ just pool               # Start the pool manager (auto-claims issues)
     end
 
     subgraph DC["📦 DevContainers"]
-        OC1["pool-XX: opencode + kubectl + MCPs"]
-        OC2["pool-XY: opencode + kubectl + MCPs"]
+        OC1["pool-XX: goose + kubectl + MCPs"]
+        OC2["pool-XY: goose + kubectl + MCPs"]
     end
 
     POOL --&gt;|"just provision"| VC1
@@ -269,14 +269,14 @@ chaos-testing gate before any work goes to review.</p>
 <h3 id="layer-4--agent-devcontainer"><a class="header" href="#layer-4--agent-devcontainer">Layer 4 — Agent DevContainer</a></h3>
 <p>The agent’s execution sandbox. A DevContainer with:</p>
 <ul>
-<li><strong>opencode</strong> CLI (the agent harness)</li>
+<li><strong>goose</strong> CLI (the agent harness)</li>
 <li><strong>kubectl</strong> (scoped to its vCluster via static kubeconfig)</li>
 <li><strong>helm</strong> (for deploying workloads)</li>
 <li><strong>MCP servers</strong>: Grafana (query telemetry) + Kubernetes (cluster ops)</li>
 <li><strong>No Docker socket</strong> — agents push code to Forgejo, not images</li>
 </ul>
 <p>The DevContainer is built per-agent by <code>just workspace</code>. Ports are deterministic:
-OpenChamber UI at <code>31000 + index</code>, opencode API at <code>32000 + index</code>. The kubeconfig
+goose ACP at <code>32000 + index</code>. The kubeconfig
 is static (CA embedded, no live proxy) and targets <code>host.docker.internal</code> at the
 agent’s pinned NodePort.</p>
 <h3 id="layer-3--agent-vcluster"><a class="header" href="#layer-3--agent-vcluster">Layer 3 — Agent vCluster</a></h3>
@@ -379,8 +379,8 @@ claims them for ready-labelled issues, and coordinates the chaos gate</li>
     end
 
     subgraph DC["📦 DevContainers — Layer 4"]
-        OC1["pool-XX: opencode + kubectl + MCPs"]
-        OC2["pool-XY: opencode + kubectl + MCPs"]
+        OC1["pool-XX: goose + kubectl + MCPs"]
+        OC2["pool-XY: goose + kubectl + MCPs"]
     end
 
     POOL --&gt;|"just provision"| VC1
@@ -403,7 +403,7 @@ claims them for ready-labelled issues, and coordinates the chaos gate</li>
 <h2 id="vertical-stack-view"><a class="header" href="#vertical-stack-view">Vertical Stack View</a></h2>
 <pre class="mermaid">flowchart TB
     subgraph L4["Layer 4 — Agent DevContainer"]
-        OP[opencode CLI]
+        OP[goose CLI]
         KC[kubectl]
         HM[helm]
         GR[Grafana MCP]
@@ -457,7 +457,7 @@ claims them for ready-labelled issues, and coordinates the chaos gate</li>
     participant MIMIR as Mimir&lt;br/&gt;(metrics)
     participant GRAF as Grafana
     participant MCP as Grafana MCP Server&lt;br/&gt;(in DevContainer)
-    participant AGENT as opencode Agent&lt;br/&gt;(in DevContainer)
+    participant AGENT as goose Agent&lt;br/&gt;(in DevContainer)
 
     APP-&gt;&gt;OTEL: OTLP gRPC&lt;br/&gt;otel-collector.observability.svc.cluster.local:4317
     Note over APP,OTEL: vCluster CoreDNS resolves FQDN&lt;br/&gt;via replicated Service
@@ -622,8 +622,7 @@ Endpoint + Service + Ingress pointing at the container IP</li>
 </thead>
 <tbody>
 <tr><td>vCluster API</td><td><code>30000 + index</code></td><td>30000+XX</td></tr>
-<tr><td>OpenChamber UI</td><td><code>31000 + index</code></td><td>31000+XX</td></tr>
-<tr><td>opencode API</td><td><code>32000 + index</code></td><td>32000+XX</td></tr>
+<tr><td>goose ACP</td><td><code>32000 + index</code></td><td>32000+XX</td></tr>
 </tbody>
 </table>
 </div>
@@ -655,9 +654,8 @@ in its TLS certificate SANs (<code>controlPlane.proxy.extraSANs</code> in <code>
   :30417   → OTel Collector gRPC           (NodePort, charts/observability)
   :30990   → pool-manager Forgejo webhooks  (listened by pool-manager)
   :30998   → Operator opencode server       (just operator)
-  :30999   → opencode relay                 (just opencode-relay)
-  :31000+  → OpenChamber web UIs            (DevContainer port mapping)
-  :32000+  → opencode API servers           (DevContainer port mapping)
+  :30999   → goose relay (planned follow-up; not yet implemented)
+  :32000+  → goose ACP servers              (DevContainer port mapping)
 </code></pre>
 <h2 id="forgejo-access"><a class="header" href="#forgejo-access">Forgejo Access</a></h2>
 <ul>
@@ -909,9 +907,10 @@ provisioning enabled. Accessible at <code>http://grafana.platform.localhost</cod
 <p>This FQDN works inside the vCluster because the OTel Collector Service is
 replicated into each vCluster’s <code>observability</code> namespace during <code>just provision</code>
 (<code>networking.replicateServices.fromHost</code> in <code>values/vcluster.yaml</code>).</p>
-<p>The opencode agent itself exports telemetry via the <code>@devtheops/opencode-plugin-otel</code>
-plugin, configured in the per-agent <code>opencode.json</code> to send OTLP to
-<code>http://host.docker.internal:30417</code> (gRPC, from the DevContainer to the host).</p>
+<p>The goose agent exports telemetry via goose’s native OpenTelemetry export (config key
+<code>otel_exporter_otlp_endpoint</code>), configured in the per-agent goose config to send OTLP
+over HTTP to the collector at NodePort 30049 — <code>http://host.docker.internal:30049</code>
+from the DevContainer.</p>
 <h2 id="dashboard-sync"><a class="header" href="#dashboard-sync">Dashboard Sync</a></h2>
 <p>Agents do <strong>not</strong> create dashboards through the Grafana API. Instead:</p>
 <ol>
@@ -999,7 +998,7 @@ and the Grafana Ingress</li>
 <li>Creates an ephemeral Forgejo agent user (<code>pool-{index}</code>) with write access to the repo</li>
 <li>Writes credentials to <code>/workspace/.forgejo</code></li>
 <li>Builds and launches the DevContainer</li>
-<li>The pool manager sends the initial prompt via the opencode API</li>
+<li>The pool manager sends the agent its initial prompt into its goose session (<code>pool-&lt;index&gt;-i&lt;issue&gt;</code>)</li>
 </ul>
 <h3 id="5-provisionfailed"><a class="header" href="#5-provisionfailed">5. ProvisionFailed</a></h3>
 <p>Provisioning command failed. The vCluster didn’t come up — no namespace, no kubeconfig. The pool refiller re-creates the member on the next reconciler tick.</p>
@@ -1014,7 +1013,7 @@ and the Grafana Ingress</li>
 <li>The namespace (<code>kubectl delete ns vc-{name}</code>)</li>
 <li>The DevContainer</li>
 <li>The kubeconfig file</li>
-<li>The opencode configuration</li>
+<li>The goose configuration</li>
 </ul>
 <p>The Forgejo agent user is deleted, and the member is removed from <code>state.json</code>.</p>
 <h2 id="operational-commands"><a class="header" href="#operational-commands">Operational Commands</a></h2>
@@ -1081,7 +1080,7 @@ The flow below shows the primary polling path.</p>
             IssueClaimer-&gt;&gt;IssueClaimer: set member status to Claimed
             IssueClaimer-&gt;&gt;Bus: publish Event::MemberClaimed
             IssueClaimer-&gt;&gt;Forgejo: post as agent: "Issue #N claimed by pool-N. Workspace ready, agent starting work."
-            IssueClaimer-&gt;&gt;Agent: send initial prompt via opencode API
+            IssueClaimer-&gt;&gt;Agent: send initial prompt into goose session (pool-&lt;index&gt;-i&lt;issue&gt;)
         end
     end
 </pre>
@@ -1132,7 +1131,8 @@ sub-second event latency.</p>
 </ol>
 <p>If workspace setup fails, the member is set to <code>WorkspaceFailed</code> and the pool refiller creates a replacement on the next tick.</p>
 <h2 id="initial-prompt"><a class="header" href="#initial-prompt">Initial Prompt</a></h2>
-<p>After claiming, the pool manager sends the agent its initial prompt via the opencode API. The prompt has 6 ordered steps:</p>
+<p>After claiming, the pool manager sends the agent its initial prompt into its goose
+session (<code>pool-&lt;index&gt;-i&lt;issue&gt;</code>). The prompt has 6 ordered steps:</p>
 <ol>
 <li><strong>Source credentials</strong>: <code>source /workspace/.forgejo</code></li>
 <li><strong>Create branch</strong>: <code>git checkout -b issue-{n}</code></li>
@@ -1375,7 +1375,7 @@ curl -s -X POST "http://forgejo:3000/api/v1/repos/&lt;user&gt;/&lt;repo&gt;/issu
 </li>
 </ul>
 <h2 id="health-monitor"><a class="header" href="#health-monitor">Health Monitor</a></h2>
-<p>The <code>health_monitor</code> listener runs on every 3rd <code>ReconciliationTick</code>. For each claimed member, it checks whether the agent’s opencode API is alive.</p>
+<p>The <code>health_monitor</code> listener runs on every 3rd <code>ReconciliationTick</code>. For each claimed member, it checks whether the agent’s goose ACP server is alive.</p>
 <p>If the agent is not responding and no PR exists for the issue:</p>
 <ul>
 <li><strong>If <code>chaos-passed</code> is set</strong>: nudges the agent to create a PR (one-shot via <code>nudge_create_pr</code> flag)</li>
@@ -1419,7 +1419,7 @@ CLI flag is <code>--config</code>, defaulting to <code>scripts/pool-config.json<
 <tr><th>Module</th><th>File</th><th>Role</th></tr>
 </thead>
 <tbody>
-<tr><td><code>agent</code></td><td><code>agent.rs</code></td><td>OpenCode serve API client — session creation, prompt delivery, health checks</td></tr>
+<tr><td><code>agent</code></td><td><code>agent.rs</code></td><td>goose client — named per-issue session delivery via <code>docker exec goose run</code>, JSON structured output, port-based liveness</td></tr>
 <tr><td><code>config</code></td><td><code>config.rs</code></td><td>Loads and deserialises <code>pool-config.json</code></td></tr>
 <tr><td><code>event</code></td><td><code>event.rs</code></td><td>Type-safe event enum, <code>Bus</code> wrapper around <code>broadcast::channel</code></td></tr>
 <tr><td><code>forgejo</code></td><td><code>forgejo.rs</code></td><td>Forgejo REST API client — labels, issues, PRs, reviews, comments, user management</td></tr>
@@ -1712,7 +1712,7 @@ write access to the repo and an API token</li>
 work.”</p>
 <h2 id="initial-prompt-1"><a class="header" href="#initial-prompt-1">Initial Prompt</a></h2>
 <p>The <code>send_initial_prompt()</code> function constructs and delivers the full six-step workflow
-to the agent’s OpenCode session. The prompt structure:</p>
+into the agent’s per-issue goose session (<code>pool-&lt;index&gt;-i&lt;issue&gt;</code>). The prompt structure:</p>
 <pre><code>You are pool-{index}, assigned to issue #{n} in {repo}: "{title}".
 
 Issue description:
@@ -1865,7 +1865,7 @@ issue:</p>
 <li>Prompts the agent to comment <code>/chaos</code> on the issue</li>
 </ul>
 </li>
-<li>Sends the agent a prompt via OpenCode: “Your PR for issue #N was opened before the
+<li>Sends the agent a prompt into its goose session: “Your PR for issue #N was opened before the
 chaos suite passed, so it is blocked…”</li>
 </ol>
 <h2 id="three-layer-enforcement"><a class="header" href="#three-layer-enforcement">Three-Layer Enforcement</a></h2>
@@ -1903,7 +1903,7 @@ it runs once per ~30 seconds (3 × 10s poll interval).</p>
 <li>If not alive → proceed to nudge logic</li>
 </ol>
 <p><code>is_alive()</code> retries the session creation endpoint; if it returns a session ID, the
-agent’s OpenCode serve is reachable and responsive.</p>
+agent’s goose ACP port is published (the DevContainer is up).</p>
 <h2 id="nudge-logic"><a class="header" href="#nudge-logic">Nudge Logic</a></h2>
 <p>When an agent is not alive, the monitor first checks whether a PR already exists for
 the issue (via <code>find_related_pr()</code>). If a PR exists, the monitor does nothing — the
@@ -2237,8 +2237,8 @@ The gate needs add/remove semantics, not replace.</p>
 </table>
 </div>
 <p>The <code>.gitignore</code> written by <code>write_workspace_gitignore()</code> excludes <code>.forgejo</code>, <code>.env</code>,
-<code>.agent-name</code>, <code>.devcontainer/</code>, <code>.opencode/</code>, and <code>AGENTS.md</code> — so agents never commit
-dev-environment files.</p>
+<code>.agent-name</code>, <code>.devcontainer/</code>, <code>.agents/</code>, <code>.goosehints</code>, and <code>AGENTS.md</code> — so agents
+never commit dev-environment files.</p>
 <h2 id="api-types"><a class="header" href="#api-types">API Types</a></h2>
 <p>The client defines Rust types for <code>Label</code>, <code>Issue</code>, <code>PullRequest</code>, <code>BranchRef</code>,
 <code>Review</code>, <code>Comment</code>, and <code>User</code>, all derived from <code>serde::Deserialize</code> against the
@@ -2300,6 +2300,7 @@ sudo systemctl restart NetworkManager
 <pre><code class="language-bash">k3d cluster create agent-platform \
   --servers 1 --agents 2 \
   --servers-memory 4g --agents-memory 12g \
+  --registry-config registries.yaml \
   --port "80:80@loadbalancer" \
   --port "443:443@loadbalancer" \
   --port "30000-30050:30000-30050@server:0"
@@ -2309,6 +2310,9 @@ sudo systemctl restart NetworkManager
 <li><code>30000-30050@server:0</code> → pre-published NodePort range for per-agent vCluster API
 access (51 concurrent agents; widen as needed).</li>
 <li>Traefik ships enabled as the shared ingress controller.</li>
+<li><code>--registry-config registries.yaml</code> → containerd mirror so k3s nodes pull agent
+images from Forgejo’s container registry over plain HTTP (Forgejo serves the
+registry without TLS; see <a href="#just-forgejo--start-the-local-git-server"><code>just forgejo</code></a>).</li>
 <li>Context is now <code>k3d-agent-platform</code>. Keep it and the Docker socket on the host only.</li>
 </ul>
 <h2 id="just-harden--cap-docker-resources"><a class="header" href="#just-harden--cap-docker-resources"><code>just harden</code> — Cap Docker resources</a></h2>
@@ -2327,6 +2331,14 @@ place every container under it. Does not restart Docker if a cluster is already 
 network, then installs <code>charts/platform</code> to route it through host Traefik. Accessible
 at <code>http://forgejo.platform.localhost</code>.</p>
 <p>Agents clone from here, push changes for review. No external auth needed.</p>
+<p><strong>Forgejo is also the platform’s container registry.</strong> Its OCI API listens on
+<code>:3000</code> without TLS; the bootstrap registry mirror lets node containerd pull from it.
+Because Forgejo’s registry auth redirects to <code>http://forgejo.localhost:3000</code>
+(<code>ROOT_URL</code>), the recipe also pins <code>forgejo.localhost</code> in each node’s <code>/etc/hosts</code> so
+the auth token endpoint resolves. Agents push images via the OCI API (no Docker
+socket on the platform) and reference them as <code>forgejo:3000/&lt;owner&gt;/&lt;image&gt;:&lt;tag&gt;</code>;
+pulls need an <code>imagePullSecret</code> with Forgejo credentials, or anonymous package
+access enabled.</p>
 <h2 id="just-observability--deploy-the-lgtm-stack"><a class="header" href="#just-observability--deploy-the-lgtm-stack"><code>just observability</code> — Deploy the LGTM stack</a></h2>
 <pre><code class="language-bash">just observability
 </code></pre>
@@ -2374,14 +2386,14 @@ for in-container access) and <code>&lt;name&gt;.host.yaml</code> (uses <code>127
 <h3 id="just-workspace"><a class="header" href="#just-workspace"><code>just workspace</code></a></h3>
 <pre><code class="language-bash">just workspace &lt;agent-name&gt; &lt;index&gt; &lt;forgejo-repo-url&gt;
 </code></pre>
-<p>Clones the repo from Forgejo, sets up the DevContainer, generates a per-agent
-<code>opencode.json</code> with MCP servers pointing at the agent’s vCluster, builds the
+<p>Clones the repo from Forgejo, sets up the DevContainer, generates the per-agent
+goose config with MCP servers pointing at the agent’s vCluster, builds the
 DevContainer image, and launches the container.</p>
 <h3 id="just-deprovision"><a class="header" href="#just-deprovision"><code>just deprovision</code></a></h3>
 <pre><code class="language-bash">just deprovision &lt;agent-name&gt;
 </code></pre>
 <p>Tears down the agent: deletes the vCluster, host namespace, static kubeconfigs,
-opencode config, and git workspace clone. Every step is best-effort so a
+goose config, and git workspace clone. Every step is best-effort so a
 partially-provisioned agent still cleans up. Name is validated as a DNS label
 (<code>^[a-z0-9]([a-z0-9-]*[a-z0-9])?$</code>) before any destructive step.</p>
 <h2 id="optional-watch-dashboards"><a class="header" href="#optional-watch-dashboards">Optional: watch-dashboards</a></h2>
@@ -2430,7 +2442,7 @@ Grafana every 10 seconds.</p>
 <tr><td><code>grafana-token</code></td><td>Mint the Grafana service-account token agents authenticate with and write it into <code>.env</code></td></tr>
 <tr><td><code>sync-dashboards</code></td><td>Pull agent-created dashboard ConfigMaps from vClusters and push them to Grafana</td></tr>
 <tr><td><code>watch-dashboards</code></td><td>Continuous dashboard sync — runs <code>sync-dashboards</code> in a loop every 10s</td></tr>
-<tr><td><code>opencode-relay</code></td><td>Aggregate all agent opencode API servers behind one port (localhost:30999)</td></tr>
+<tr><td><code>opencode-relay</code></td><td>Removed — the relay script was never committed; a goose relay is planned follow-up work</td></tr>
 <tr><td><code>operator</code></td><td>Run the operator opencode server on port 30998 with custom tools</td></tr>
 </tbody>
 </table>
@@ -2456,12 +2468,12 @@ Grafana every 10 seconds.</p>
 </thead>
 <tbody>
 <tr><td><code>provision</code></td><td>Create a vCluster + ResourceQuota + pinned NodePort + static kubeconfig</td></tr>
-<tr><td><code>workspace</code></td><td>Clone repo from Forgejo and launch a DevContainer for an agent</td></tr>
-<tr><td><code>ui</code></td><td>Open the OpenChamber web UI for an agent (or restart it if needed)</td></tr>
+<tr><td><code>workspace</code></td><td>Clone repo from Forgejo, generate the per-agent goose config, and launch a DevContainer for an agent</td></tr>
+<tr><td><code>ui</code></td><td>Restart the agent’s goose ACP server (connect goose Desktop via the URL + secret printed by <code>just workspace</code>)</td></tr>
 <tr><td><code>network-policy</code></td><td>Apply default-deny cross-agent NetworkPolicy (works with any CNI; toggle with <code>false</code>)</td></tr>
 <tr><td><code>netpol</code></td><td>Apply CiliumNetworkPolicy for an agent (requires Cilium dataplane)</td></tr>
 <tr><td><code>kubeconfig</code></td><td>Re-export an agent’s static kubeconfig (reads the pinned NodePort back from the svc)</td></tr>
-<tr><td><code>deprovision</code></td><td>Tear down an agent (vCluster + namespace + kubeconfig + opencode config + DevContainer)</td></tr>
+<tr><td><code>deprovision</code></td><td>Tear down an agent (vCluster + namespace + kubeconfig + goose config + DevContainer)</td></tr>
 </tbody>
 </table>
 </div>
@@ -2560,12 +2572,12 @@ just endpoints  # all endpoints: Traefik routes, ports, NodePorts
 <h2 id="running-the-operator-opencode-server"><a class="header" href="#running-the-operator-opencode-server">Running the operator opencode server</a></h2>
 <pre><code class="language-bash">just operator
 </code></pre>
-<p>Starts an opencode server on port 30998 with host-level permissions and custom tools
+<p>Starts the operator opencode server on port 30998 with host-level permissions and custom tools
 defined in <code>operator/opencode.jsonc</code> that wrap every just recipe into structured JSON.</p>
 <h2 id="per-agent-lifecycle-commands"><a class="header" href="#per-agent-lifecycle-commands">Per-agent lifecycle commands</a></h2>
 <pre><code class="language-bash">just provision &lt;name&gt; &lt;index&gt;          # create isolated vCluster
 just workspace &lt;name&gt; &lt;index&gt; &lt;url&gt;    # clone repo + launch DevContainer
-just ui &lt;name&gt; &lt;index&gt;                 # open OpenChamber web UI
+just ui &lt;name&gt; &lt;index&gt;                 # restart the agent's goose ACP server
 just network-policy &lt;name&gt;             # isolate agent's pods
 just deprovision &lt;name&gt;                # tear everything down
 </code></pre>
@@ -2984,7 +2996,7 @@ description so agents can navigate without opening each file.</li>
 <li>Per-agent isolated vClusters via vcluster CLI</li>
 <li>ResourceQuota + LimitRange per namespace (enforced at provision time)</li>
 <li>Static kubeconfig via pinned NodePort (host.docker.internal + 127.0.0.1 variants)</li>
-<li>DevContainers with per-agent opencode config and skills</li>
+<li>DevContainers with per-agent goose config and skills</li>
 <li>Forgejo Git server (local, docker network-routed through Traefik)</li>
 <li>Ephemeral agent identities (pool-N user, API token, write access to repo)</li>
 <li>Issue → agent claiming (ready label triggers claimer)</li>
@@ -3004,15 +3016,15 @@ toxiproxy latency)</li>
 </li>
 <li>Fault webhook (ConfigMap-based, Bun runtime, zero-privilege admission faults)</li>
 <li>Toxiproxy (userspace TCP proxy for latency injection, no NET_ADMIN)</li>
-<li>OpenChamber web UI (per-agent, port 31000+index)</li>
+<li>goose Desktop connected to the per-agent goose ACP server (port 32000+index)</li>
 <li>NetworkPolicy isolation (<code>just network-policy &lt;name&gt;</code>)</li>
 <li>Webhook relay (axum server on port 30990, Forgejo webhook → <code>Event</code>)</li>
 <li>Polling reconciler (periodic Forgejo API poll, publishes <code>ReconciliationTick</code>)</li>
 <li>Health monitor (checks agent liveness, nudges stalled agents)</li>
 <li>Justfile operator interface (<code>provision</code>, <code>workspace</code>, <code>deprovision</code>, <code>chaos-suite</code>,
 <code>sync-dashboards</code>, etc.)</li>
-<li>OpenCode relay (aggregates all agent opencode servers behind port 30999)</li>
-<li>Operator OpenCode server (host-level permissions, custom tools for just recipes)</li>
+<li>Goose relay (planned follow-up work — not yet implemented)</li>
+<li>Operator opencode server (host-level permissions, custom tools for just recipes)</li>
 </ul>
 <h2 id="planned--experimental"><a class="header" href="#planned--experimental">Planned / Experimental</a></h2>
 <ul>
@@ -3196,24 +3208,43 @@ any remaining receivers.</li>
 <li><code>PUT /repos/{repo}/collaborators/{user}</code> — add collaborator (<code>permission: write</code>)</li>
 <li><code>POST /users/{user}/tokens</code> — create API token (<code>scopes: ["all"]</code>)</li>
 </ul>
-<h2 id="opencode-api"><a class="header" href="#opencode-api">OpenCode API</a></h2>
-<p>Per agent, port <code>32000 + index</code>.</p>
-<h3 id="agent-endpoints"><a class="header" href="#agent-endpoints">Agent Endpoints</a></h3>
+<h2 id="goose-sessions--acp"><a class="header" href="#goose-sessions--acp">Goose Sessions &amp; ACP</a></h2>
+<p>Per-agent goose ACP server on port <code>32000 + index</code>.</p>
 <ul>
-<li><code>GET /</code> — health check</li>
-<li><code>POST /api/session</code> — create session</li>
-<li><code>POST /api/session/{id}/message</code> — send prompt/message</li>
+<li><strong>ACP server</strong> — <code>goose serve</code>, ACP over HTTP/WebSocket. Per-agent secret from
+<code>~/.local/share/agent-goose/&lt;name&gt;/acp-secret</code>.</li>
+<li><code>GET /status</code> — unauthenticated health/liveness check</li>
+<li><code>GET /acp</code> — ACP endpoint, requires the <code>X-Secret-Key</code> header</li>
 </ul>
-<p>The pool-manager uses these via the <code>Agent</code> struct in
-<code>crates/pool-manager/src/agent.rs</code>.</p>
-<h2 id="opencode-relay"><a class="header" href="#opencode-relay">OpenCode Relay</a></h2>
-<p>Port <code>30999</code>.</p>
+<p>The pool-manager checks agent liveness via <code>GET /status</code> and delivers prompts by
+shelling out to <code>docker exec goose run</code>.</p>
+<h3 id="prompt-delivery-pool-manager--agent"><a class="header" href="#prompt-delivery-pool-manager--agent">Prompt Delivery (pool-manager → agent)</a></h3>
+<pre><code class="language-bash">docker exec -w /workspace &lt;container&gt; goose run -q -r -n pool-&lt;index&gt;-i&lt;issue&gt; -t &lt;text&gt; --output-format json
+</code></pre>
 <ul>
-<li><code>GET /</code> — list all agents with session counts</li>
-<li><code>/agent/{name}/api/*</code> — proxy to that agent’s OpenCode API</li>
+<li>Named per-issue session <code>pool-&lt;index&gt;-i&lt;issue&gt;</code>, resumable by name; runs serialize
+per agent.</li>
+<li>A fresh session is started when resume reports “No session found”.</li>
+<li>stdout JSON carries the assistant’s messages plus metadata: status, total_tokens,
+cost_usd.</li>
 </ul>
-<p>Used by the operator-side health monitor to check agent liveness via a health check
-GET on the relay.</p>
+<h3 id="session-traceability"><a class="header" href="#session-traceability">Session Traceability</a></h3>
+<ul>
+<li><code>goose session list --format json</code> — list all sessions</li>
+<li><code>goose session export -n &lt;name&gt; --format markdown|json</code> — session id, name,
+working_dir, created/updated timestamps</li>
+</ul>
+<h3 id="observability-3"><a class="header" href="#observability-3">Observability</a></h3>
+<p>goose exports OTLP over HTTP (http/protobuf) to <code>host.docker.internal:30049</code>:</p>
+<ul>
+<li>metrics → Mimir (<code>goose_session_starts</code>, <code>goose_cli_commands</code>,
+<code>goose_session_tokens</code>, <code>goose_session_completions</code>, <code>goose_session_duration_ms</code>)</li>
+<li>traces → Tempo</li>
+<li>logs → Loki</li>
+</ul>
+<h2 id="goose-relay"><a class="header" href="#goose-relay">Goose Relay</a></h2>
+<p>Planned follow-up work — a goose relay aggregating every agent’s ACP server behind
+one port (<code>30999</code>) is not yet implemented.</p>
 <h2 id="grafana-1"><a class="header" href="#grafana-1">Grafana</a></h2>
 <p>URL: <code>http://grafana.platform.localhost</code></p>
 <h3 id="dashboards"><a class="header" href="#dashboards">Dashboards</a></h3>
@@ -3260,7 +3291,7 @@ config.</li>
 (<code>/etc/systemd/system/k3dcap.slice</code>).</li>
 <li><strong>systemd-resolved</strong> — wildcard DNS resolution (<code>*.localhost</code> → 127.0.0.1).</li>
 <li><strong>python3</strong> — runs <code>scripts/chaos-run.py</code>, <code>scripts/sync-dashboards.py</code>,
-<code>scripts/oc-relay.py</code>, and inline Python in justfile recipes.</li>
+and inline Python in justfile recipes.</li>
 <li><strong>PyYAML</strong> (Python) — YAML parsing for chaos-run.py (reads scenarios and
 <code>.chaos.yaml</code>).</li>
 <li><strong>Cilium CLI</strong> (optional) — Cilium CNI management (experimental
@@ -3308,10 +3339,11 @@ needed).</li>
 <li><strong>Mimir monolithic</strong> — metrics store deployed via <code>charts/observability</code>. One
 deployment, no microservice sprawl.</li>
 </ul>
-<h2 id="opencode-plugins"><a class="header" href="#opencode-plugins">OpenCode Plugins</a></h2>
+<h2 id="goose-telemetry"><a class="header" href="#goose-telemetry">Goose Telemetry</a></h2>
 <ul>
-<li><strong>@devtheops/opencode-plugin-otel</strong> — OpenCode OTel plugin. Exports token usage,
-tool calls, session costs as OTLP to the collector.</li>
+<li><strong>goose’s native OpenTelemetry export</strong> (config key <code>otel_exporter_otlp_endpoint</code>) —
+exports session metrics (tokens, costs) as OTLP over HTTP to the collector at
+NodePort 30049.</li>
 </ul>
 <h2 id="documentation-1"><a class="header" href="#documentation-1">Documentation</a></h2>
 <ul>
@@ -3322,11 +3354,11 @@ tool calls, session costs as OTLP to the collector.</li>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="environment-idea"><a href="#environment-idea" class="header">Environment Idea</a></h1>
 <p>Autonomous Agent Development Environment</p>
-<p>This document outlines the architectural blueprint for a secure, stateless, and ephemeral development environment for AI coding agents (using OpenCode). The setup strictly separates the agent’s execution sandbox from its validation cluster using DevContainers, Rootless Podman, and vCluster (VinD).</p>
+<p>This document outlines the architectural blueprint for a secure, stateless, and ephemeral development environment for AI coding agents (using goose). The setup strictly separates the agent’s execution sandbox from its validation cluster using DevContainers, Rootless Podman, and vCluster (VinD).</p>
 <ol>
 <li>Core Technology Stack</li>
 </ol>
-<p>Agent Harness: OpenCode (running sub-agents via AGENTS.md and SKILL.md).</p>
+<p>Agent Harness: goose (running sub-agents via AGENTS.md and SKILL.md).</p>
 <p>Execution Sandbox: DevContainers (chrooted to isolated Git worktrees).</p>
 <p>Validation Sandbox: vCluster in Docker/Podman (VinD).</p>
 <p>Host OS: Bare-metal or VM compute pool running Rootless Podman (no host Kubernetes cluster required).</p>
@@ -3340,9 +3372,9 @@ tool calls, session costs as OTLP to the collector.</li>
 <p>Rootless Podman: To run the agent’s DevContainer and the agent-provisioned VinD clusters.</p>
 <p>Sysctl Configuration: Running sysctl -w net.ipv4.ip_unprivileged_port_start=80 to allow rootless Podman to bind HTTP/HTTPS ports for local subdomain routing.</p>
 <p>The Execution Sandbox (DevContainer)</p>
-<p>The OpenCode agent runs entirely inside a DevContainer.</p>
+<p>The goose agent runs entirely inside a DevContainer.</p>
 <p>Strict Mounting: The container is restricted via workspaceMount to a specific Git worktree. It cannot traverse to parent directories or access the host filesystem.</p>
-<p>Tooling: Contains the opencode CLI, vcluster CLI, kubectl, and helm.</p>
+<p>Tooling: Contains the goose CLI, vcluster CLI, kubectl, and helm.</p>
 <p>No DinD: Avoids the compute overhead and security risks of Docker-in-Docker. It simply communicates outward to the Podman network.</p>
 <p>The Validation Sandbox (VinD)</p>
 <p>The agent autonomously provisions its own virtual cluster using the vCluster Docker driver (vcluster create … –driver docker). This runs as a sibling container on the Podman host, entirely isolated from the agent’s workspace.</p>
@@ -3357,7 +3389,7 @@ tool calls, session costs as OTLP to the collector.</li>
 <ol start="4">
 <li>The Agent Lifecycle Workflow</li>
 </ol>
-<p>The OpenCode agent is given autonomy to execute the following Plan-Execute-Validate loop:</p>
+<p>The goose agent is given autonomy to execute the following Plan-Execute-Validate loop:</p>
 <p>Step 1: Provisioning</p>
 <p>The agent spins up an ephemeral cluster using the Docker driver and exposes it locally.</p>
 <p>vcluster create cluster-alpha –driver docker –expose-local</p>
@@ -3777,6 +3809,26 @@ does it require a follow-up <code>GET /conversations/{id}/events</code> per noti
 <li><a href="https://agentclientprotocol.com/">Agent Client Protocol</a></li>
 <li><a href="https://gist.github.com/asermax/4fb2be4f6f1fc0d6be1e3966b6e2bb91">Harness comparison gist</a></li>
 </ul>
+<h2 id="outcome--goose-migration-2026-08"><a class="header" href="#outcome--goose-migration-2026-08">Outcome — goose migration (2026-08)</a></h2>
+<p>The goose migration described in this evaluation landed (see the git history “before
+goose migration” tag). What was validated end-to-end:</p>
+<ul>
+<li>Named, persistent, SQLite-backed sessions with per-issue naming (<code>pool-&lt;index&gt;-i&lt;issue&gt;</code>),
+resume-by-name, <code>--output-format json</code> (status/tokens/cost), and exportable transcripts
+(<code>goose session export -n &lt;name&gt;</code>) — closing the “programmatic sessions invisible to the
+UI” gap from the traceability table.</li>
+<li>Native OTel export (HTTP/protobuf) to the collector NodePort <strong>30049</strong> → metrics in
+Mimir (<code>goose_session_starts</code>, <code>goose_cli_commands</code>, <code>goose_session_tokens</code>, …), traces
+in Tempo, logs in Loki — replacing the fork-only <code>@devtheops/opencode-plugin-otel</code>.</li>
+<li><code>mcp-grafana</code> and <code>kubectl-mcp-server</code> load unchanged as stdio extensions (with
+<code>args: []</code>; kubectl-mcp pinned to a compatible tool/server pair).</li>
+<li><code>goose serve</code> (ACP over HTTP/WS + per-agent secret) on the same 32000+index ports the
+opencode API used; <code>/status</code> for liveness.</li>
+<li>The pool-manager sends prompts with <code>docker exec -w /workspace &lt;c&gt; goose run -q -r -n &lt;session&gt; -t &lt;text&gt; --output-format json</code>, serialized per agent, falling back to a fresh
+session when resume reports “No session found”.</li>
+</ul>
+<p>The operator harness remains on opencode; a goose relay and goose-side permission deny
+rules (port-forward etc.) are follow-up work.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="improvements--known-issues"><a class="header" href="#improvements--known-issues">Improvements &amp; Known Issues</a></h1>
 <p>Documented during end-to-end testing of the justfile recipes and platform setup.</p>
@@ -3852,8 +3904,8 @@ but will stop receiving updates.</p>
 <hr>
 <h2 id="design--architecture"><a class="header" href="#design--architecture">Design / Architecture</a></h2>
 <h3 id="improv-008-srv-paths-require-root"><a class="header" href="#improv-008-srv-paths-require-root">[IMPROV-008] <code>/srv/</code> paths require root</a></h3>
-<p><code>kubeconfigs</code> and <code>opencodes</code> were hardcoded to <code>/srv/agent-kubeconfigs</code> and
-<code>/srv/agent-opencode</code>. These require root to create. Changed to
+<p><code>kubeconfigs</code> and goose configs were hardcoded to <code>/srv/agent-kubeconfigs</code> and
+<code>/srv/agent-goose</code>. These require root to create. Changed to
 <code>$HOME/.local/share/</code> for user-writable paths, but this diverges from the
 PLATFORM-SETUP.md design (which assumes a harness service running as root).</p>
 <h3 id="improv-009-hostdockerinternal-only-works-inside-containers"><a class="header" href="#improv-009-hostdockerinternal-only-works-inside-containers">[IMPROV-009] <code>host.docker.internal</code> only works inside containers</a></h3>
@@ -3875,8 +3927,8 @@ access control (LBAC) scoping per agent namespace. Any agent with the token
 can query all telemetry.</p>
 <h3 id="improv-013-k8sgpt-needs-separate-ai-backend"><a class="header" href="#improv-013-k8sgpt-needs-separate-ai-backend">[IMPROV-013] k8sgpt needs separate AI backend</a></h3>
 <p><code>k8sgpt serve --mcp</code> requires its own AI provider configuration (OpenAI key,
-Ollama, etc.) — it doesn’t piggyback on OpenCode’s model. The Kubernetes MCP
-server (<code>kubectl-mcp-server</code>) is a better fit since OpenCode provides the
+Ollama, etc.) — it doesn’t piggyback on goose’s model. The Kubernetes MCP
+server (<code>kubectl-mcp-server</code>) is a better fit since goose provides the
 reasoning.</p>
 <h3 id="improv-014-agent-isolation--networkpolicy-vs-ciliumnetworkpolicy"><a class="header" href="#improv-014-agent-isolation--networkpolicy-vs-ciliumnetworkpolicy">[IMPROV-014] Agent isolation — NetworkPolicy vs CiliumNetworkPolicy</a></h3>
 <p><code>CiliumNetworkPolicy</code> was tested end-to-end on the Cilium cluster (VALID=True).
@@ -4077,7 +4129,7 @@ code to a local Git server, and are managed from a single browser tab.</p>
 <tbody>
 <tr><td>vCluster</td><td>Isolated K8s API server, 6 CPU / 12 GiB / 50 pods / 10 PVCs</td></tr>
 <tr><td>Kubeconfig</td><td>Static, pinned NodePort, no live proxy</td></tr>
-<tr><td>DevContainer</td><td>Ubuntu 24.04, kubectl, helm, vcluster CLI, opencode</td></tr>
+<tr><td>DevContainer</td><td>Ubuntu 24.04, kubectl, helm, vcluster CLI, goose</td></tr>
 <tr><td>Git</td><td>Cloned from local Forgejo, pushes for review</td></tr>
 <tr><td>Ingress</td><td><code>*.{name}.localhost</code> — synced to host Traefik automatically</td></tr>
 </tbody>
@@ -4093,7 +4145,7 @@ code to a local Git server, and are managed from a single browser tab.</p>
 <tr><td>Grafana</td><td><code>grafana.platform.localhost</code> (LGTM stack)</td></tr>
 <tr><td>OTel Collector</td><td><code>host.docker.internal:30417</code> (traces→Tempo, metrics→Prometheus, logs→Loki)</td></tr>
 <tr><td>Forgejo</td><td><code>forgejo.platform.localhost</code> (Git hosting)</td></tr>
-<tr><td>Agent memory</td><td><code>.opencode/mnemoria/</code> (git-mediated, shared via commits)</td></tr>
+<tr><td>Agent memory</td><td>goose memory (git-mediated, shared via commits)</td></tr>
 </tbody>
 </table>
 </div>
@@ -4106,8 +4158,9 @@ code to a local Git server, and are managed from a single browser tab.</p>
 <li><strong>ResourceQuota</strong> — hard CPU/memory/pod/PVC caps per namespace</li>
 </ul>
 <h2 id="single-pane-of-glass"><a class="header" href="#single-pane-of-glass">Single pane of glass</a></h2>
-<p>One browser page lists all running agents with links to their OpenChamber web UIs.
-<code>just dashboard</code> generates it. Each agent gets a deterministic port (<code>31000 + index</code>).</p>
+<p>One browser page lists all running agents with links to connect goose Desktop to
+each agent’s goose ACP server. <code>just dashboard</code> generates it. Each agent’s goose
+ACP server sits on a deterministic port (<code>32000 + index</code>).</p>
 <h2 id="what-this-platform-is-not"><a class="header" href="#what-this-platform-is-not">What this platform is NOT</a></h2>
 <ul>
 <li>A multi-agent orchestration framework (agents work independently)</li>
@@ -4118,13 +4171,14 @@ code to a local Git server, and are managed from a single browser tab.</p>
 <h2 id="key-design-decisions-2"><a class="header" href="#key-design-decisions-2">Key design decisions</a></h2>
 <ul>
 <li><strong>Trunk-based dev, not worktree swarms</strong> — one branch per agent, one workspace</li>
-<li><strong>Per-agent UIs, not a centralized multi-session tool</strong> — OpenChamber per DevContainer,
-dashboard for switching. Centralized tools (CodeNomad, TermHive, Stoneforge) add
+<li><strong>Per-agent UIs, not a centralized multi-session tool</strong> — goose Desktop per agent’s
+ACP server, dashboard for switching. Centralized tools (CodeNomad, TermHive, Stoneforge) add
 orchestration complexity without benefit for independent agents</li>
-<li><strong>Git-mediated memory, not real-time sync</strong> — oc-mnemoria stores in <code>.opencode/</code>,
-committed and pushed alongside code</li>
-<li><strong>OTel for agent telemetry</strong> — <code>opencode-plugin-otel</code> exports agent session data
-(tokens, costs, tool durations) to the shared Grafana stack</li>
+<li><strong>Git-mediated memory, not real-time sync</strong> — agent memory committed and pushed
+alongside code</li>
+<li><strong>OTel for agent telemetry</strong> — goose’s native OpenTelemetry export
+(<code>otel_exporter_otlp_endpoint</code>) exports agent session data (tokens, costs) to the
+shared Grafana stack</li>
 </ul>
 
                     </main>

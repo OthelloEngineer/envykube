@@ -3,7 +3,7 @@ import { $ } from "bun";
 
 export default tool({
   description:
-    "Tear down an agent's vCluster, namespace, DevContainer, workspace, kubeconfig, and opencode config. Best-effort — partial state cleans up cleanly. Returns structured JSON with status.",
+    "Tear down an agent's vCluster, namespace, DevContainer, workspace, kubeconfig, and goose config. Best-effort — partial state cleans up cleanly. Returns structured JSON with status.",
   args: {
     name: tool.schema.string().describe("Agent name to deprovision (e.g. my-agent)"),
   },

@@ -54,8 +54,8 @@ flowchart TB
     end
 
     subgraph DC["📦 DevContainers"]
-        OC1["pool-XX: opencode + kubectl + MCPs"]
-        OC2["pool-XY: opencode + kubectl + MCPs"]
+        OC1["pool-XX: goose + kubectl + MCPs"]
+        OC2["pool-XY: goose + kubectl + MCPs"]
     end
 
     POOL -->|"just provision"| VC1

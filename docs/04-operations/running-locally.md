@@ -86,7 +86,7 @@ just endpoints  # all endpoints: Traefik routes, ports, NodePorts
 just operator
 ```
 
-Starts an opencode server on port 30998 with host-level permissions and custom tools
+Starts the operator opencode server on port 30998 with host-level permissions and custom tools
 defined in `operator/opencode.jsonc` that wrap every just recipe into structured JSON.
 
 ## Per-agent lifecycle commands
@@ -94,7 +94,7 @@ defined in `operator/opencode.jsonc` that wrap every just recipe into structured
 ```bash
 just provision <name> <index>          # create isolated vCluster
 just workspace <name> <index> <url>    # clone repo + launch DevContainer
-just ui <name> <index>                 # open OpenChamber web UI
+just ui <name> <index>                 # restart the agent's goose ACP server
 just network-policy <name>             # isolate agent's pods
 just deprovision <name>                # tear everything down
 ```

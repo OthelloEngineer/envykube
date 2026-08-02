@@ -19,7 +19,7 @@ Every external dependency and what it does.
   (`/etc/systemd/system/k3dcap.slice`).
 - **systemd-resolved** — wildcard DNS resolution (`*.localhost` → 127.0.0.1).
 - **python3** — runs `scripts/chaos-run.py`, `scripts/sync-dashboards.py`,
-  `scripts/oc-relay.py`, and inline Python in justfile recipes.
+  and inline Python in justfile recipes.
 - **PyYAML** (Python) — YAML parsing for chaos-run.py (reads scenarios and
   `.chaos.yaml`).
 - **Cilium CLI** (optional) — Cilium CNI management (experimental
@@ -67,10 +67,11 @@ Every external dependency and what it does.
 - **Mimir monolithic** — metrics store deployed via `charts/observability`. One
   deployment, no microservice sprawl.
 
-## OpenCode Plugins
+## Goose Telemetry
 
-- **@devtheops/opencode-plugin-otel** — OpenCode OTel plugin. Exports token usage,
-  tool calls, session costs as OTLP to the collector.
+- **goose's native OpenTelemetry export** (config key `otel_exporter_otlp_endpoint`) —
+  exports session metrics (tokens, costs) as OTLP over HTTP to the collector at
+  NodePort 30049.
 
 ## Documentation
 

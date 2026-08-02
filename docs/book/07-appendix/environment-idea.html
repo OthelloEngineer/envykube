@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -175,11 +175,11 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <p>Autonomous Agent Development Environment</p>
-<p>This document outlines the architectural blueprint for a secure, stateless, and ephemeral development environment for AI coding agents (using OpenCode). The setup strictly separates the agent’s execution sandbox from its validation cluster using DevContainers, Rootless Podman, and vCluster (VinD).</p>
+<p>This document outlines the architectural blueprint for a secure, stateless, and ephemeral development environment for AI coding agents (using goose). The setup strictly separates the agent’s execution sandbox from its validation cluster using DevContainers, Rootless Podman, and vCluster (VinD).</p>
 <ol>
 <li>Core Technology Stack</li>
 </ol>
-<p>Agent Harness: OpenCode (running sub-agents via AGENTS.md and SKILL.md).</p>
+<p>Agent Harness: goose (running sub-agents via AGENTS.md and SKILL.md).</p>
 <p>Execution Sandbox: DevContainers (chrooted to isolated Git worktrees).</p>
 <p>Validation Sandbox: vCluster in Docker/Podman (VinD).</p>
 <p>Host OS: Bare-metal or VM compute pool running Rootless Podman (no host Kubernetes cluster required).</p>
@@ -193,9 +193,9 @@
 <p>Rootless Podman: To run the agent’s DevContainer and the agent-provisioned VinD clusters.</p>
 <p>Sysctl Configuration: Running sysctl -w net.ipv4.ip_unprivileged_port_start=80 to allow rootless Podman to bind HTTP/HTTPS ports for local subdomain routing.</p>
 <p>The Execution Sandbox (DevContainer)</p>
-<p>The OpenCode agent runs entirely inside a DevContainer.</p>
+<p>The goose agent runs entirely inside a DevContainer.</p>
 <p>Strict Mounting: The container is restricted via workspaceMount to a specific Git worktree. It cannot traverse to parent directories or access the host filesystem.</p>
-<p>Tooling: Contains the opencode CLI, vcluster CLI, kubectl, and helm.</p>
+<p>Tooling: Contains the goose CLI, vcluster CLI, kubectl, and helm.</p>
 <p>No DinD: Avoids the compute overhead and security risks of Docker-in-Docker. It simply communicates outward to the Podman network.</p>
 <p>The Validation Sandbox (VinD)</p>
 <p>The agent autonomously provisions its own virtual cluster using the vCluster Docker driver (vcluster create … –driver docker). This runs as a sibling container on the Podman host, entirely isolated from the agent’s workspace.</p>
@@ -210,7 +210,7 @@
 <ol start="4">
 <li>The Agent Lifecycle Workflow</li>
 </ol>
-<p>The OpenCode agent is given autonomy to execute the following Plan-Execute-Validate loop:</p>
+<p>The goose agent is given autonomy to execute the following Plan-Execute-Validate loop:</p>
 <p>Step 1: Provisioning</p>
 <p>The agent spins up an ephemeral cluster using the Docker driver and exposes it locally.</p>
 <p>vcluster create cluster-alpha –driver docker –expose-local</p>

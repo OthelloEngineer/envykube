@@ -54,8 +54,7 @@ Each agent's vCluster API server is exposed on a deterministic NodePort:
 | Port | Formula | Example (index=XX) |
 |---|---|---|
 | vCluster API | `30000 + index` | 30000+XX |
-| OpenChamber UI | `31000 + index` | 31000+XX |
-| opencode API | `32000 + index` | 32000+XX |
+| goose ACP | `32000 + index` | 32000+XX |
 
 The NodePort is pinned by patching the vCluster Service after creation
 (`kubectl patch svc <name> --type merge`). Kubeconfigs are **static** — the
@@ -84,9 +83,8 @@ Host Machine
   :30417   → OTel Collector gRPC           (NodePort, charts/observability)
   :30990   → pool-manager Forgejo webhooks  (listened by pool-manager)
   :30998   → Operator opencode server       (just operator)
-  :30999   → opencode relay                 (just opencode-relay)
-  :31000+  → OpenChamber web UIs            (DevContainer port mapping)
-  :32000+  → opencode API servers           (DevContainer port mapping)
+  :30999   → goose relay (planned follow-up; not yet implemented)
+  :32000+  → goose ACP servers              (DevContainer port mapping)
 ```
 
 ## Forgejo Access

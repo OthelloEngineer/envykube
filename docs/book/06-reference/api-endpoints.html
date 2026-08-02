@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -207,24 +207,43 @@
 <li><code>PUT /repos/{repo}/collaborators/{user}</code> — add collaborator (<code>permission: write</code>)</li>
 <li><code>POST /users/{user}/tokens</code> — create API token (<code>scopes: ["all"]</code>)</li>
 </ul>
-<h2 id="opencode-api"><a class="header" href="#opencode-api">OpenCode API</a></h2>
-<p>Per agent, port <code>32000 + index</code>.</p>
-<h3 id="agent-endpoints"><a class="header" href="#agent-endpoints">Agent Endpoints</a></h3>
+<h2 id="goose-sessions--acp"><a class="header" href="#goose-sessions--acp">Goose Sessions &amp; ACP</a></h2>
+<p>Per-agent goose ACP server on port <code>32000 + index</code>.</p>
 <ul>
-<li><code>GET /</code> — health check</li>
-<li><code>POST /api/session</code> — create session</li>
-<li><code>POST /api/session/{id}/message</code> — send prompt/message</li>
+<li><strong>ACP server</strong> — <code>goose serve</code>, ACP over HTTP/WebSocket. Per-agent secret from
+<code>~/.local/share/agent-goose/&lt;name&gt;/acp-secret</code>.</li>
+<li><code>GET /status</code> — unauthenticated health/liveness check</li>
+<li><code>GET /acp</code> — ACP endpoint, requires the <code>X-Secret-Key</code> header</li>
 </ul>
-<p>The pool-manager uses these via the <code>Agent</code> struct in
-<code>crates/pool-manager/src/agent.rs</code>.</p>
-<h2 id="opencode-relay"><a class="header" href="#opencode-relay">OpenCode Relay</a></h2>
-<p>Port <code>30999</code>.</p>
+<p>The pool-manager checks agent liveness via <code>GET /status</code> and delivers prompts by
+shelling out to <code>docker exec goose run</code>.</p>
+<h3 id="prompt-delivery-pool-manager--agent"><a class="header" href="#prompt-delivery-pool-manager--agent">Prompt Delivery (pool-manager → agent)</a></h3>
+<pre><code class="language-bash">docker exec -w /workspace &lt;container&gt; goose run -q -r -n pool-&lt;index&gt;-i&lt;issue&gt; -t &lt;text&gt; --output-format json
+</code></pre>
 <ul>
-<li><code>GET /</code> — list all agents with session counts</li>
-<li><code>/agent/{name}/api/*</code> — proxy to that agent’s OpenCode API</li>
+<li>Named per-issue session <code>pool-&lt;index&gt;-i&lt;issue&gt;</code>, resumable by name; runs serialize
+per agent.</li>
+<li>A fresh session is started when resume reports “No session found”.</li>
+<li>stdout JSON carries the assistant’s messages plus metadata: status, total_tokens,
+cost_usd.</li>
 </ul>
-<p>Used by the operator-side health monitor to check agent liveness via a health check
-GET on the relay.</p>
+<h3 id="session-traceability"><a class="header" href="#session-traceability">Session Traceability</a></h3>
+<ul>
+<li><code>goose session list --format json</code> — list all sessions</li>
+<li><code>goose session export -n &lt;name&gt; --format markdown|json</code> — session id, name,
+working_dir, created/updated timestamps</li>
+</ul>
+<h3 id="observability"><a class="header" href="#observability">Observability</a></h3>
+<p>goose exports OTLP over HTTP (http/protobuf) to <code>host.docker.internal:30049</code>:</p>
+<ul>
+<li>metrics → Mimir (<code>goose_session_starts</code>, <code>goose_cli_commands</code>,
+<code>goose_session_tokens</code>, <code>goose_session_completions</code>, <code>goose_session_duration_ms</code>)</li>
+<li>traces → Tempo</li>
+<li>logs → Loki</li>
+</ul>
+<h2 id="goose-relay"><a class="header" href="#goose-relay">Goose Relay</a></h2>
+<p>Planned follow-up work — a goose relay aggregating every agent’s ACP server behind
+one port (<code>30999</code>) is not yet implemented.</p>
 <h2 id="grafana"><a class="header" href="#grafana">Grafana</a></h2>
 <p>URL: <code>http://grafana.platform.localhost</code></p>
 <h3 id="dashboards"><a class="header" href="#dashboards">Dashboards</a></h3>

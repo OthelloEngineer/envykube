@@ -173,8 +173,8 @@ for in-container access) and `<name>.host.yaml` (uses `127.0.0.1`, for host-side
 just workspace <agent-name> <index> <forgejo-repo-url>
 ```
 
-Clones the repo from Forgejo, sets up the DevContainer, generates a per-agent
-`opencode.json` with MCP servers pointing at the agent's vCluster, builds the
+Clones the repo from Forgejo, sets up the DevContainer, generates the per-agent
+goose config with MCP servers pointing at the agent's vCluster, builds the
 DevContainer image, and launches the container.
 
 ### `just deprovision`
@@ -184,7 +184,7 @@ just deprovision <agent-name>
 ```
 
 Tears down the agent: deletes the vCluster, host namespace, static kubeconfigs,
-opencode config, and git workspace clone. Every step is best-effort so a
+goose config, and git workspace clone. Every step is best-effort so a
 partially-provisioned agent still cleans up. Name is validated as a DNS label
 (`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`) before any destructive step.
 

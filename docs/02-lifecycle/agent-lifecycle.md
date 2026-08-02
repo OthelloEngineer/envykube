@@ -58,7 +58,7 @@ The workspace is ready and the agent is working. The claim process via `just wor
 - Creates an ephemeral Forgejo agent user (`pool-{index}`) with write access to the repo
 - Writes credentials to `/workspace/.forgejo`
 - Builds and launches the DevContainer
-- The pool manager sends the initial prompt via the opencode API
+- The pool manager sends the agent its initial prompt into its goose session (`pool-<index>-i<issue>`)
 
 ### 5. ProvisionFailed
 
@@ -80,7 +80,7 @@ When an issue is closed, the `closed_reaper` calls `just deprovision`. This tear
 - The namespace (`kubectl delete ns vc-{name}`)
 - The DevContainer
 - The kubeconfig file
-- The opencode configuration
+- The goose configuration
 
 The Forgejo agent user is deleted, and the member is removed from `state.json`.
 

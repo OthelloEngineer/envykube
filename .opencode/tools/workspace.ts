@@ -3,7 +3,7 @@ import { $ } from "bun";
 
 export default tool({
   description:
-    "Claim an agent — clone its repo from Forgejo, build and launch a DevContainer with per-agent opencode config. Returns structured JSON with workspace path, OpenChamber UI URL, OpenCode API URL, and port numbers. Pre-requisite: agent must already be provisioned via the provision tool.",
+    "Claim an agent — clone its repo from Forgejo, build and launch a DevContainer with per-agent goose config. Returns structured JSON with workspace path, goose ACP URL, secret path, and port numbers. Pre-requisite: agent must already be provisioned via the provision tool.",
   args: {
     name: tool.schema.string().describe("Agent name matching the provisioned agent (e.g. my-agent)"),
     index: tool.schema.number().describe("Numeric index matching the provision step (used for port assignment)"),
@@ -16,8 +16,8 @@ export default tool({
     const output = result.stdout + "\n" + result.stderr;
 
     const wsMatch = output.match(/Workspace ready at (\S+)/);
-    const chamberMatch = output.match(/OpenChamber:\s+(\S+)/);
-    const apiMatch = output.match(/OpenCode API:\s+(\S+)/);
+    const acpMatch = output.match(/Goose ACP:\s+(\S+)/);
+    const secretMatch = output.match(/Goose secret:\s+(\S+)/);
 
     if (result.exitCode !== 0) {
       return {
@@ -30,9 +30,8 @@ export default tool({
     return {
       success: true,
       workspace: wsMatch ? wsMatch[1] : null,
-      openchamberUrl: chamberMatch ? chamberMatch[1] : null,
-      opencodeApi: apiMatch ? apiMatch[1] : null,
-      uiPort: 31000 + args.index,
+      gooseAcp: acpMatch ? acpMatch[1] : null,
+      secretPath: secretMatch ? secretMatch[1] : null,
       apiPort: 32000 + args.index,
       output: output.trim(),
     };

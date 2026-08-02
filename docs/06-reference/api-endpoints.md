@@ -35,28 +35,49 @@ Base URL: `http://forgejo:3000/api/v1`
 - `PUT /repos/{repo}/collaborators/{user}` — add collaborator (`permission: write`)
 - `POST /users/{user}/tokens` — create API token (`scopes: ["all"]`)
 
-## OpenCode API
+## Goose Sessions & ACP
 
-Per agent, port `32000 + index`.
+Per-agent goose ACP server on port `32000 + index`.
 
-### Agent Endpoints
+- **ACP server** — `goose serve`, ACP over HTTP/WebSocket. Per-agent secret from
+  `~/.local/share/agent-goose/<name>/acp-secret`.
+- `GET /status` — unauthenticated health/liveness check
+- `GET /acp` — ACP endpoint, requires the `X-Secret-Key` header
 
-- `GET /` — health check
-- `POST /api/session` — create session
-- `POST /api/session/{id}/message` — send prompt/message
+The pool-manager checks agent liveness via `GET /status` and delivers prompts by
+shelling out to `docker exec goose run`.
 
-The pool-manager uses these via the `Agent` struct in
-`crates/pool-manager/src/agent.rs`.
+### Prompt Delivery (pool-manager → agent)
 
-## OpenCode Relay
+```bash
+docker exec -w /workspace <container> goose run -q -r -n pool-<index>-i<issue> -t <text> --output-format json
+```
 
-Port `30999`.
+- Named per-issue session `pool-<index>-i<issue>`, resumable by name; runs serialize
+  per agent.
+- A fresh session is started when resume reports "No session found".
+- stdout JSON carries the assistant's messages plus metadata: status, total_tokens,
+  cost_usd.
 
-- `GET /` — list all agents with session counts
-- `/agent/{name}/api/*` — proxy to that agent's OpenCode API
+### Session Traceability
 
-Used by the operator-side health monitor to check agent liveness via a health check
-GET on the relay.
+- `goose session list --format json` — list all sessions
+- `goose session export -n <name> --format markdown|json` — session id, name,
+  working_dir, created/updated timestamps
+
+### Observability
+
+goose exports OTLP over HTTP (http/protobuf) to `host.docker.internal:30049`:
+
+- metrics → Mimir (`goose_session_starts`, `goose_cli_commands`,
+  `goose_session_tokens`, `goose_session_completions`, `goose_session_duration_ms`)
+- traces → Tempo
+- logs → Loki
+
+## Goose Relay
+
+Planned follow-up work — a goose relay aggregating every agent's ACP server behind
+one port (`30999`) is not yet implemented.
 
 ## Grafana
 

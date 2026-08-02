@@ -502,7 +502,8 @@ impl Forgejo {
 .env
 .agent-name
 .devcontainer/
-.opencode/
+.agents/
+.goosehints
 AGENTS.md
 ";
         if let Err(e) = std::fs::write(&path, gitignore) {

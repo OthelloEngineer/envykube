@@ -20,7 +20,7 @@ For each member with status `Claimed`, the monitor:
 4. If not alive → proceed to nudge logic
 
 `is_alive()` retries the session creation endpoint; if it returns a session ID, the
-agent's OpenCode serve is reachable and responsive.
+agent's goose ACP port is published (the DevContainer is up).
 
 ## Nudge Logic
 

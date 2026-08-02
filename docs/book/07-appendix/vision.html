@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -188,7 +188,7 @@ code to a local Git server, and are managed from a single browser tab.</p>
 <tbody>
 <tr><td>vCluster</td><td>Isolated K8s API server, 6 CPU / 12 GiB / 50 pods / 10 PVCs</td></tr>
 <tr><td>Kubeconfig</td><td>Static, pinned NodePort, no live proxy</td></tr>
-<tr><td>DevContainer</td><td>Ubuntu 24.04, kubectl, helm, vcluster CLI, opencode</td></tr>
+<tr><td>DevContainer</td><td>Ubuntu 24.04, kubectl, helm, vcluster CLI, goose</td></tr>
 <tr><td>Git</td><td>Cloned from local Forgejo, pushes for review</td></tr>
 <tr><td>Ingress</td><td><code>*.{name}.localhost</code> — synced to host Traefik automatically</td></tr>
 </tbody>
@@ -204,7 +204,7 @@ code to a local Git server, and are managed from a single browser tab.</p>
 <tr><td>Grafana</td><td><code>grafana.platform.localhost</code> (LGTM stack)</td></tr>
 <tr><td>OTel Collector</td><td><code>host.docker.internal:30417</code> (traces→Tempo, metrics→Prometheus, logs→Loki)</td></tr>
 <tr><td>Forgejo</td><td><code>forgejo.platform.localhost</code> (Git hosting)</td></tr>
-<tr><td>Agent memory</td><td><code>.opencode/mnemoria/</code> (git-mediated, shared via commits)</td></tr>
+<tr><td>Agent memory</td><td>goose memory (git-mediated, shared via commits)</td></tr>
 </tbody>
 </table>
 </div>
@@ -217,8 +217,9 @@ code to a local Git server, and are managed from a single browser tab.</p>
 <li><strong>ResourceQuota</strong> — hard CPU/memory/pod/PVC caps per namespace</li>
 </ul>
 <h2 id="single-pane-of-glass"><a class="header" href="#single-pane-of-glass">Single pane of glass</a></h2>
-<p>One browser page lists all running agents with links to their OpenChamber web UIs.
-<code>just dashboard</code> generates it. Each agent gets a deterministic port (<code>31000 + index</code>).</p>
+<p>One browser page lists all running agents with links to connect goose Desktop to
+each agent’s goose ACP server. <code>just dashboard</code> generates it. Each agent’s goose
+ACP server sits on a deterministic port (<code>32000 + index</code>).</p>
 <h2 id="what-this-platform-is-not"><a class="header" href="#what-this-platform-is-not">What this platform is NOT</a></h2>
 <ul>
 <li>A multi-agent orchestration framework (agents work independently)</li>
@@ -229,13 +230,14 @@ code to a local Git server, and are managed from a single browser tab.</p>
 <h2 id="key-design-decisions"><a class="header" href="#key-design-decisions">Key design decisions</a></h2>
 <ul>
 <li><strong>Trunk-based dev, not worktree swarms</strong> — one branch per agent, one workspace</li>
-<li><strong>Per-agent UIs, not a centralized multi-session tool</strong> — OpenChamber per DevContainer,
-dashboard for switching. Centralized tools (CodeNomad, TermHive, Stoneforge) add
+<li><strong>Per-agent UIs, not a centralized multi-session tool</strong> — goose Desktop per agent’s
+ACP server, dashboard for switching. Centralized tools (CodeNomad, TermHive, Stoneforge) add
 orchestration complexity without benefit for independent agents</li>
-<li><strong>Git-mediated memory, not real-time sync</strong> — oc-mnemoria stores in <code>.opencode/</code>,
-committed and pushed alongside code</li>
-<li><strong>OTel for agent telemetry</strong> — <code>opencode-plugin-otel</code> exports agent session data
-(tokens, costs, tool durations) to the shared Grafana stack</li>
+<li><strong>Git-mediated memory, not real-time sync</strong> — agent memory committed and pushed
+alongside code</li>
+<li><strong>OTel for agent telemetry</strong> — goose’s native OpenTelemetry export
+(<code>otel_exporter_otlp_endpoint</code>) exports agent session data (tokens, costs) to the
+shared Grafana stack</li>
 </ul>
 
                     </main>

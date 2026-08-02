@@ -1,10 +1,10 @@
 Autonomous Agent Development Environment
 
-This document outlines the architectural blueprint for a secure, stateless, and ephemeral development environment for AI coding agents (using OpenCode). The setup strictly separates the agent's execution sandbox from its validation cluster using DevContainers, Rootless Podman, and vCluster (VinD).
+This document outlines the architectural blueprint for a secure, stateless, and ephemeral development environment for AI coding agents (using goose). The setup strictly separates the agent's execution sandbox from its validation cluster using DevContainers, Rootless Podman, and vCluster (VinD).
 
 1. Core Technology Stack
 
-Agent Harness: OpenCode (running sub-agents via AGENTS.md and SKILL.md).
+Agent Harness: goose (running sub-agents via AGENTS.md and SKILL.md).
 
 Execution Sandbox: DevContainers (chrooted to isolated Git worktrees).
 
@@ -28,11 +28,11 @@ Sysctl Configuration: Running sysctl -w net.ipv4.ip_unprivileged_port_start=80 t
 
 The Execution Sandbox (DevContainer)
 
-The OpenCode agent runs entirely inside a DevContainer.
+The goose agent runs entirely inside a DevContainer.
 
 Strict Mounting: The container is restricted via workspaceMount to a specific Git worktree. It cannot traverse to parent directories or access the host filesystem.
 
-Tooling: Contains the opencode CLI, vcluster CLI, kubectl, and helm.
+Tooling: Contains the goose CLI, vcluster CLI, kubectl, and helm.
 
 No DinD: Avoids the compute overhead and security risks of Docker-in-Docker. It simply communicates outward to the Podman network.
 
@@ -54,7 +54,7 @@ HTTPRoute: Traffic to grafana.cluster-alpha.localhost hits the host, passes thro
 
 4. The Agent Lifecycle Workflow
 
-The OpenCode agent is given autonomy to execute the following Plan-Execute-Validate loop:
+The goose agent is given autonomy to execute the following Plan-Execute-Validate loop:
 
 Step 1: Provisioning
 

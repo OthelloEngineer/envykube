@@ -275,5 +275,5 @@ Credentials are at /workspace/.forgejo. This repo is already cloned at /workspac
     );
 
     info!(name, "sending initial prompt for issue #{n}");
-    agent.create_and_send(index, name, &prompt).await;
+    agent.create_and_send(index, &Agent::issue_session(index, issue_num.0), &prompt).await;
 }

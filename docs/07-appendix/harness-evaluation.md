@@ -375,3 +375,26 @@ Confirm before committing:
 - [AgentAPI](https://github.com/coder/agentapi)
 - [Agent Client Protocol](https://agentclientprotocol.com/)
 - [Harness comparison gist](https://gist.github.com/asermax/4fb2be4f6f1fc0d6be1e3966b6e2bb91)
+
+## Outcome — goose migration (2026-08)
+
+The goose migration described in this evaluation landed (see the git history "before
+goose migration" tag). What was validated end-to-end:
+
+- Named, persistent, SQLite-backed sessions with per-issue naming (`pool-<index>-i<issue>`),
+  resume-by-name, `--output-format json` (status/tokens/cost), and exportable transcripts
+  (`goose session export -n <name>`) — closing the "programmatic sessions invisible to the
+  UI" gap from the traceability table.
+- Native OTel export (HTTP/protobuf) to the collector NodePort **30049** → metrics in
+  Mimir (`goose_session_starts`, `goose_cli_commands`, `goose_session_tokens`, …), traces
+  in Tempo, logs in Loki — replacing the fork-only `@devtheops/opencode-plugin-otel`.
+- `mcp-grafana` and `kubectl-mcp-server` load unchanged as stdio extensions (with
+  `args: []`; kubectl-mcp pinned to a compatible tool/server pair).
+- `goose serve` (ACP over HTTP/WS + per-agent secret) on the same 32000+index ports the
+  opencode API used; `/status` for liveness.
+- The pool-manager sends prompts with `docker exec -w /workspace <c> goose run -q -r -n
+  <session> -t <text> --output-format json`, serialized per agent, falling back to a fresh
+  session when resume reports "No session found".
+
+The operator harness remains on opencode; a goose relay and goose-side permission deny
+rules (port-forward etc.) are follow-up work.

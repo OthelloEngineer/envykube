@@ -63,8 +63,8 @@ Agent comment auth uses username `pool-{index}` with password
 | `write_agent_creds()` | Writes `.forgejo` file (with `FORGEJO_USER`, `FORGEJO_PASSWORD`, `FORGEJO_URL`) and a `.gitignore` to the workspace |
 
 The `.gitignore` written by `write_workspace_gitignore()` excludes `.forgejo`, `.env`,
-`.agent-name`, `.devcontainer/`, `.opencode/`, and `AGENTS.md` — so agents never commit
-dev-environment files.
+`.agent-name`, `.devcontainer/`, `.agents/`, `.goosehints`, and `AGENTS.md` — so agents
+never commit dev-environment files.
 
 ## API Types
 

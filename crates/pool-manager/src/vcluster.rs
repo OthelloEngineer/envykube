@@ -92,7 +92,7 @@ pub async fn destroy_member(name: &str) {
 /// Idempotent, but the guard checks the **DevContainer**, not just the directory: a leftover
 /// clone from a previous card would otherwise skip `just workspace` entirely, and the claim
 /// would "succeed" with no container — so every prompt sent to the agent hits a refused
-/// connection on its opencode port and the card silently goes nowhere.
+/// connection on its goose ACP port and the card silently goes nowhere.
 pub async fn claim_member(name: &str, index: u32, repo_url: &str) -> (bool, Option<String>) {
     let existing = existing_workspace_path(name);
     if let Some(ref ws) = existing {

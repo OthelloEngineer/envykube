@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -181,7 +181,7 @@
 <li>Per-agent isolated vClusters via vcluster CLI</li>
 <li>ResourceQuota + LimitRange per namespace (enforced at provision time)</li>
 <li>Static kubeconfig via pinned NodePort (host.docker.internal + 127.0.0.1 variants)</li>
-<li>DevContainers with per-agent opencode config and skills</li>
+<li>DevContainers with per-agent goose config and skills</li>
 <li>Forgejo Git server (local, docker network-routed through Traefik)</li>
 <li>Ephemeral agent identities (pool-N user, API token, write access to repo)</li>
 <li>Issue → agent claiming (ready label triggers claimer)</li>
@@ -201,15 +201,15 @@ toxiproxy latency)</li>
 </li>
 <li>Fault webhook (ConfigMap-based, Bun runtime, zero-privilege admission faults)</li>
 <li>Toxiproxy (userspace TCP proxy for latency injection, no NET_ADMIN)</li>
-<li>OpenChamber web UI (per-agent, port 31000+index)</li>
+<li>goose Desktop connected to the per-agent goose ACP server (port 32000+index)</li>
 <li>NetworkPolicy isolation (<code>just network-policy &lt;name&gt;</code>)</li>
 <li>Webhook relay (axum server on port 30990, Forgejo webhook → <code>Event</code>)</li>
 <li>Polling reconciler (periodic Forgejo API poll, publishes <code>ReconciliationTick</code>)</li>
 <li>Health monitor (checks agent liveness, nudges stalled agents)</li>
 <li>Justfile operator interface (<code>provision</code>, <code>workspace</code>, <code>deprovision</code>, <code>chaos-suite</code>,
 <code>sync-dashboards</code>, etc.)</li>
-<li>OpenCode relay (aggregates all agent opencode servers behind port 30999)</li>
-<li>Operator OpenCode server (host-level permissions, custom tools for just recipes)</li>
+<li>Goose relay (planned follow-up work — not yet implemented)</li>
+<li>Operator opencode server (host-level permissions, custom tools for just recipes)</li>
 </ul>
 <h2 id="planned--experimental"><a class="header" href="#planned--experimental">Planned / Experimental</a></h2>
 <ul>

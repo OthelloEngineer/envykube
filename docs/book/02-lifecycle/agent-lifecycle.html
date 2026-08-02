@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -223,7 +223,7 @@
 <li>Creates an ephemeral Forgejo agent user (<code>pool-{index}</code>) with write access to the repo</li>
 <li>Writes credentials to <code>/workspace/.forgejo</code></li>
 <li>Builds and launches the DevContainer</li>
-<li>The pool manager sends the initial prompt via the opencode API</li>
+<li>The pool manager sends the agent its initial prompt into its goose session (<code>pool-&lt;index&gt;-i&lt;issue&gt;</code>)</li>
 </ul>
 <h3 id="5-provisionfailed"><a class="header" href="#5-provisionfailed">5. ProvisionFailed</a></h3>
 <p>Provisioning command failed. The vCluster didn’t come up — no namespace, no kubeconfig. The pool refiller re-creates the member on the next reconciler tick.</p>
@@ -238,7 +238,7 @@
 <li>The namespace (<code>kubectl delete ns vc-{name}</code>)</li>
 <li>The DevContainer</li>
 <li>The kubeconfig file</li>
-<li>The opencode configuration</li>
+<li>The goose configuration</li>
 </ul>
 <p>The Forgejo agent user is deleted, and the member is removed from <code>state.json</code>.</p>
 <h2 id="operational-commands"><a class="header" href="#operational-commands">Operational Commands</a></h2>

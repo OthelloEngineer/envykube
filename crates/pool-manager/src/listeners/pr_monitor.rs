@@ -127,7 +127,7 @@ async fn handle_changes_requested(
         issue = issue_num.0,
     );
     info!(name, "nudging for changes requested on PR #{pr}", pr = pr_number.0);
-    agent.create_and_send(index, name, &prompt).await;
+    agent.create_and_send(index, &Agent::issue_session(index, issue_num.0), &prompt).await;
 }
 
 async fn handle_approved(
@@ -164,5 +164,5 @@ async fn handle_approved(
          Then label issue #{issue} \"review\" and comment that the PR is merged."
     );
     info!(name, "nudging for merge on approved PR #{pr}");
-    agent.create_and_send(index, name, &prompt).await;
+    agent.create_and_send(index, &Agent::issue_session(index, issue_num.0), &prompt).await;
 }

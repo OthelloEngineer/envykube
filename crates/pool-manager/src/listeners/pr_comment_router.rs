@@ -80,7 +80,7 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
         );
 
         info!(name, "routing PR comment from {user} on PR #{pr} (issue #{issue})", issue = issue_num.0);
-        agent.create_and_send(index, &name, &prompt).await;
+        agent.create_and_send(index, &Agent::issue_session(index, issue_num.0), &prompt).await;
     }
 }
 

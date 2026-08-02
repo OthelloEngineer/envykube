@@ -35,7 +35,7 @@
             const path_to_root = "../../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-fc407396.js"></script>
@@ -210,7 +210,7 @@ write access to the repo and an API token</li>
 work.”</p>
 <h2 id="initial-prompt"><a class="header" href="#initial-prompt">Initial Prompt</a></h2>
 <p>The <code>send_initial_prompt()</code> function constructs and delivers the full six-step workflow
-to the agent’s OpenCode session. The prompt structure:</p>
+into the agent’s per-issue goose session (<code>pool-&lt;index&gt;-i&lt;issue&gt;</code>). The prompt structure:</p>
 <pre><code>You are pool-{index}, assigned to issue #{n} in {repo}: "{title}".
 
 Issue description:

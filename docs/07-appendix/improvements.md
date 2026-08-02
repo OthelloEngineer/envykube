@@ -86,8 +86,8 @@ but will stop receiving updates.
 
 ### [IMPROV-008] `/srv/` paths require root
 
-`kubeconfigs` and `opencodes` were hardcoded to `/srv/agent-kubeconfigs` and
-`/srv/agent-opencode`. These require root to create. Changed to
+`kubeconfigs` and goose configs were hardcoded to `/srv/agent-kubeconfigs` and
+`/srv/agent-goose`. These require root to create. Changed to
 `$HOME/.local/share/` for user-writable paths, but this diverges from the
 PLATFORM-SETUP.md design (which assumes a harness service running as root).
 
@@ -119,8 +119,8 @@ can query all telemetry.
 ### [IMPROV-013] k8sgpt needs separate AI backend
 
 `k8sgpt serve --mcp` requires its own AI provider configuration (OpenAI key,
-Ollama, etc.) — it doesn't piggyback on OpenCode's model. The Kubernetes MCP
-server (`kubectl-mcp-server`) is a better fit since OpenCode provides the
+Ollama, etc.) — it doesn't piggyback on goose's model. The Kubernetes MCP
+server (`kubectl-mcp-server`) is a better fit since goose provides the
 reasoning.
 
 ### [IMPROV-014] Agent isolation — NetworkPolicy vs CiliumNetworkPolicy

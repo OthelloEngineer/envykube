@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -182,14 +182,14 @@ chaos-testing gate before any work goes to review.</p>
 <h3 id="layer-4--agent-devcontainer"><a class="header" href="#layer-4--agent-devcontainer">Layer 4 — Agent DevContainer</a></h3>
 <p>The agent’s execution sandbox. A DevContainer with:</p>
 <ul>
-<li><strong>opencode</strong> CLI (the agent harness)</li>
+<li><strong>goose</strong> CLI (the agent harness)</li>
 <li><strong>kubectl</strong> (scoped to its vCluster via static kubeconfig)</li>
 <li><strong>helm</strong> (for deploying workloads)</li>
 <li><strong>MCP servers</strong>: Grafana (query telemetry) + Kubernetes (cluster ops)</li>
 <li><strong>No Docker socket</strong> — agents push code to Forgejo, not images</li>
 </ul>
 <p>The DevContainer is built per-agent by <code>just workspace</code>. Ports are deterministic:
-OpenChamber UI at <code>31000 + index</code>, opencode API at <code>32000 + index</code>. The kubeconfig
+goose ACP at <code>32000 + index</code>. The kubeconfig
 is static (CA embedded, no live proxy) and targets <code>host.docker.internal</code> at the
 agent’s pinned NodePort.</p>
 <h3 id="layer-3--agent-vcluster"><a class="header" href="#layer-3--agent-vcluster">Layer 3 — Agent vCluster</a></h3>
@@ -292,8 +292,8 @@ claims them for ready-labelled issues, and coordinates the chaos gate</li>
     end
 
     subgraph DC["📦 DevContainers — Layer 4"]
-        OC1["pool-XX: opencode + kubectl + MCPs"]
-        OC2["pool-XY: opencode + kubectl + MCPs"]
+        OC1["pool-XX: goose + kubectl + MCPs"]
+        OC2["pool-XY: goose + kubectl + MCPs"]
     end
 
     POOL --&gt;|"just provision"| VC1
@@ -316,7 +316,7 @@ claims them for ready-labelled issues, and coordinates the chaos gate</li>
 <h2 id="vertical-stack-view"><a class="header" href="#vertical-stack-view">Vertical Stack View</a></h2>
 <pre class="mermaid">flowchart TB
     subgraph L4["Layer 4 — Agent DevContainer"]
-        OP[opencode CLI]
+        OP[goose CLI]
         KC[kubectl]
         HM[helm]
         GR[Grafana MCP]
@@ -370,7 +370,7 @@ claims them for ready-labelled issues, and coordinates the chaos gate</li>
     participant MIMIR as Mimir&lt;br/&gt;(metrics)
     participant GRAF as Grafana
     participant MCP as Grafana MCP Server&lt;br/&gt;(in DevContainer)
-    participant AGENT as opencode Agent&lt;br/&gt;(in DevContainer)
+    participant AGENT as goose Agent&lt;br/&gt;(in DevContainer)
 
     APP-&gt;&gt;OTEL: OTLP gRPC&lt;br/&gt;otel-collector.observability.svc.cluster.local:4317
     Note over APP,OTEL: vCluster CoreDNS resolves FQDN&lt;br/&gt;via replicated Service

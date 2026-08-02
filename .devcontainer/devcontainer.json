@@ -1,5 +1,5 @@
 {
-  "name": "opencode-agent",
+  "name": "goose-agent",
   "build": {
     "dockerfile": "Dockerfile"
   },
@@ -15,20 +15,19 @@
   ],
   "mounts": [
     "source=${localEnv:KUBECONFIG_PATH},target=/home/agent/.kube/config,type=bind,readonly",
-    "source=${localEnv:OPENCODE_CONFIG_PATH},target=/home/agent/.config/opencode/opencode.json,type=bind,readonly"
+    "source=${localEnv:GOOSE_CONFIG_PATH},target=/home/agent/.config/goose,type=bind,readonly"
   ],
   "containerEnv": {
     "KUBECONFIG": "/home/agent/.kube/config",
+    "GRAFANA_URL": "http://grafana.platform.localhost",
     "GRAFANA_TOKEN": "${localEnv:GRAFANA_TOKEN}",
     "GRAFANA_SERVICE_ACCOUNT_TOKEN": "${localEnv:GRAFANA_SERVICE_ACCOUNT_TOKEN}",
+    "DEEPSEEK_API_KEY": "${localEnv:DEEPSEEK_API_KEY}",
     "FORGEJO_URL": "http://forgejo:3000",
     "FORGEJO_USER": "${localEnv:FORGEJO_USER}",
-    "FORGEJO_PASSWORD": "${localEnv:FORGEJO_PASSWORD}"
+    "FORGEJO_PASSWORD": "${localEnv:FORGEJO_PASSWORD}",
+    "GOOSE_MODE": "auto",
+    "GOOSE_DISABLE_KEYRING": "true"
   },
-  "remoteUser": "agent",
-  "customizations": {
-    "opencode": {
-      "mcpFile": "/home/agent/.config/opencode/opencode.json"
-    }
-  }
+  "remoteUser": "agent"
 }

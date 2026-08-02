@@ -307,7 +307,7 @@ def label_issue(issue_number: int, label_names: list[str]):
 
 def send_prompt_to_agent(agent_name: str, oc_port: int, issue: dict, index: int,
                          prompt_override: str | None = None):
-    """Send a prompt to the child agent's opencode serve."""
+    """Send a prompt to the child agent's goose session (legacy client — superseded by the Rust pool-manager)."""
     issue_num = issue["number"]
     issue_title = issue["title"]
     issue_body = issue.get("body", "") or ""

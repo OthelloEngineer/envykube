@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -213,7 +213,7 @@
 <tr><td><code>grafana-token</code></td><td>Mint the Grafana service-account token agents authenticate with and write it into <code>.env</code></td></tr>
 <tr><td><code>sync-dashboards</code></td><td>Pull agent-created dashboard ConfigMaps from vClusters and push them to Grafana</td></tr>
 <tr><td><code>watch-dashboards</code></td><td>Continuous dashboard sync — runs <code>sync-dashboards</code> in a loop every 10s</td></tr>
-<tr><td><code>opencode-relay</code></td><td>Aggregate all agent opencode API servers behind one port (localhost:30999)</td></tr>
+<tr><td><code>opencode-relay</code></td><td>Removed — the relay script was never committed; a goose relay is planned follow-up work</td></tr>
 <tr><td><code>operator</code></td><td>Run the operator opencode server on port 30998 with custom tools</td></tr>
 </tbody>
 </table>
@@ -239,12 +239,12 @@
 </thead>
 <tbody>
 <tr><td><code>provision</code></td><td>Create a vCluster + ResourceQuota + pinned NodePort + static kubeconfig</td></tr>
-<tr><td><code>workspace</code></td><td>Clone repo from Forgejo and launch a DevContainer for an agent</td></tr>
-<tr><td><code>ui</code></td><td>Open the OpenChamber web UI for an agent (or restart it if needed)</td></tr>
+<tr><td><code>workspace</code></td><td>Clone repo from Forgejo, generate the per-agent goose config, and launch a DevContainer for an agent</td></tr>
+<tr><td><code>ui</code></td><td>Restart the agent’s goose ACP server (connect goose Desktop via the URL + secret printed by <code>just workspace</code>)</td></tr>
 <tr><td><code>network-policy</code></td><td>Apply default-deny cross-agent NetworkPolicy (works with any CNI; toggle with <code>false</code>)</td></tr>
 <tr><td><code>netpol</code></td><td>Apply CiliumNetworkPolicy for an agent (requires Cilium dataplane)</td></tr>
 <tr><td><code>kubeconfig</code></td><td>Re-export an agent’s static kubeconfig (reads the pinned NodePort back from the svc)</td></tr>
-<tr><td><code>deprovision</code></td><td>Tear down an agent (vCluster + namespace + kubeconfig + opencode config + DevContainer)</td></tr>
+<tr><td><code>deprovision</code></td><td>Tear down an agent (vCluster + namespace + kubeconfig + goose config + DevContainer)</td></tr>
 </tbody>
 </table>
 </div>

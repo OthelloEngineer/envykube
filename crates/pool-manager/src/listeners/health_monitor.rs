@@ -129,7 +129,7 @@ async fn maybe_nudge_create_pr(
          Also comment on the issue saying the PR is ready. Report the PR number when done."
     );
     info!(name, "nudging to create PR");
-    agent.create_and_send(index, name, &prompt).await;
+    agent.create_and_send(index, &Agent::issue_session(index, issue_num.0), &prompt).await;
 }
 
 /// The stalled-agent nudge, chaos-gate edition: the next step is the suite, not a PR.
@@ -174,5 +174,5 @@ async fn nudge_run_chaos(
          The report is posted back on the issue. Fix what it names, then run it again."
     );
     info!(name, "nudging to run the chaos suite");
-    agent.create_and_send(index, name, &prompt).await;
+    agent.create_and_send(index, &Agent::issue_session(index, issue_num.0), &prompt).await;
 }

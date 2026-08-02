@@ -103,7 +103,7 @@ flowchart TB
 graph TB
     subgraph Layer4["Layer 4: Agent (DevContainer)"]
         direction LR
-        A1["opencode + CLIs + MCP servers
+        A1["goose + CLIs + MCP servers
         /workspace = git clone from Forgejo
         NO Docker socket, NO host FS"]
     end
@@ -202,12 +202,12 @@ flowchart TD
     $HOME/.../agent-workspaces/agent/"] --> DEVCONTAINER
 
     KUBECONFIG -->|bind mount, readonly| DEVCONTAINER
-    OPENCODE_CFG["Per-agent opencode.json
+    GOOSE_CFG["Per-agent goose config
     MCP: Grafana + K8s"] -->|bind mount, readonly| DEVCONTAINER
 
     DEVCONTAINER["DevContainer
     ubuntu:24.04
-    + opencode + kubectl + helm + vcluster
+    + goose + kubectl + helm + vcluster
     + MCP servers
     network: k3d-agent-platform"] --> AGENT
 
@@ -227,4 +227,4 @@ flowchart TD
 | **No Docker socket** | Agents can deploy and expose but can't create containers or access the host. |
 | **Local-first** | Everything runs on one machine. No cloud dependencies. No external Git hosting. |
 | **Justfile as interface** | User never touches `kubectl` or `helm` directly. `just provision` / `just deprovision` / `just nuke`. |
-| **Agent orientation via skill** | `.opencode/skills/agentic-k8s-platform.md` gives agents instant context about the platform. |
+| **Agent orientation via skill** | `.agents/skills/agentic-k8s-platform/SKILL.md` + `.goosehints` give agents instant context about the platform. |

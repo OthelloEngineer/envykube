@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -224,12 +224,12 @@ just endpoints  # all endpoints: Traefik routes, ports, NodePorts
 <h2 id="running-the-operator-opencode-server"><a class="header" href="#running-the-operator-opencode-server">Running the operator opencode server</a></h2>
 <pre><code class="language-bash">just operator
 </code></pre>
-<p>Starts an opencode server on port 30998 with host-level permissions and custom tools
+<p>Starts the operator opencode server on port 30998 with host-level permissions and custom tools
 defined in <code>operator/opencode.jsonc</code> that wrap every just recipe into structured JSON.</p>
 <h2 id="per-agent-lifecycle-commands"><a class="header" href="#per-agent-lifecycle-commands">Per-agent lifecycle commands</a></h2>
 <pre><code class="language-bash">just provision &lt;name&gt; &lt;index&gt;          # create isolated vCluster
 just workspace &lt;name&gt; &lt;index&gt; &lt;url&gt;    # clone repo + launch DevContainer
-just ui &lt;name&gt; &lt;index&gt;                 # open OpenChamber web UI
+just ui &lt;name&gt; &lt;index&gt;                 # restart the agent's goose ACP server
 just network-policy &lt;name&gt;             # isolate agent's pods
 just deprovision &lt;name&gt;                # tear everything down
 </code></pre>

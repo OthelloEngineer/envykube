@@ -51,7 +51,7 @@ sequenceDiagram
             IssueClaimer->>IssueClaimer: set member status to Claimed
             IssueClaimer->>Bus: publish Event::MemberClaimed
             IssueClaimer->>Forgejo: post as agent: "Issue #N claimed by pool-N. Workspace ready, agent starting work."
-            IssueClaimer->>Agent: send initial prompt via opencode API
+            IssueClaimer->>Agent: send initial prompt into goose session (pool-<index>-i<issue>)
         end
     end
 ```
@@ -104,7 +104,8 @@ If workspace setup fails, the member is set to `WorkspaceFailed` and the pool re
 
 ## Initial Prompt
 
-After claiming, the pool manager sends the agent its initial prompt via the opencode API. The prompt has 6 ordered steps:
+After claiming, the pool manager sends the agent its initial prompt into its goose
+session (`pool-<index>-i<issue>`). The prompt has 6 ordered steps:
 
 1. **Source credentials**: `source /workspace/.forgejo`
 2. **Create branch**: `git checkout -b issue-{n}`

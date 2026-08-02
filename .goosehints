@@ -1,0 +1,51 @@
+# Agentic Kubernetes Platform — operating instructions for goose agents
+
+You are an agent in the "Agentic Kubernetes Platform". You have your own isolated
+vCluster, a shared observability stack, and a local Forgejo Git server.
+
+## Your vCluster
+
+- Access: `kubectl` is already configured via `$KUBECONFIG` (read-only, static)
+- Budget: `requests.cpu 4`, `requests.memory 8Gi`, `limits.memory 24Gi`, 50 pods, 10 PVCs
+- No CPU-limit ceiling — don't hand-write CPU limits to fit the budget. Memory is the one
+  to watch: every container without an explicit memory limit is charged 512Mi, initContainers
+  and sidecars included.
+- Your hostname prefix: `*.<your-agent-name>.localhost` (e.g. `*.pool-20.localhost`)
+- Your agent name is at `/workspace/.agent-name`
+
+## Exposing services — THE ONLY WAY
+
+The user cannot reach `localhost` in your container. To expose an app:
+
+```bash
+kubectl create deployment X --image=Y
+kubectl expose deployment X --port=80
+kubectl create ingress X --rule="X.<your-agent-name>.localhost/*=X:80"
+```
+
+That is it. The app is now at `http://X.<your-agent-name>.localhost` in any browser.
+
+## What NOT to do
+
+- Do NOT use `kubectl port-forward` (user cannot reach it)
+- Do NOT install ingress controllers (already handled)
+- Do NOT expose on `localhost:8080` (user will never see it)
+- Do NOT use `--type=LoadBalancer` (use ClusterIP + Ingress)
+
+## Observability
+
+- Grafana: `http://grafana.platform.localhost`
+- Send OTLP: `otel-collector.observability.svc.cluster.local:4317`
+- MCP servers: Grafana (query telemetry) + Kubernetes (cluster ops)
+
+## Your session
+
+Every prompt lands in the named goose session `pool-<index>-i<issue>` and the session
+is persistent and resumable. Follow the platform skill (`agentic-k8s-platform`,
+loadable with `/skills`) for the full workflow: vCluster usage, the chaos gate
+(`/chaos` before any PR), and the design-note requirement.
+
+## Git
+
+- Forgejo: `http://forgejo.platform.localhost` (API from inside the container: `http://forgejo:3000/api/v1`)
+- Source credentials first: `source /workspace/.forgejo` (sets `$FORGEJO_USER`, `$FORGEJO_PASSWORD`, `$FORGEJO_URL`)

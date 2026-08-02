@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -219,8 +219,7 @@ Endpoint + Service + Ingress pointing at the container IP</li>
 </thead>
 <tbody>
 <tr><td>vCluster API</td><td><code>30000 + index</code></td><td>30000+XX</td></tr>
-<tr><td>OpenChamber UI</td><td><code>31000 + index</code></td><td>31000+XX</td></tr>
-<tr><td>opencode API</td><td><code>32000 + index</code></td><td>32000+XX</td></tr>
+<tr><td>goose ACP</td><td><code>32000 + index</code></td><td>32000+XX</td></tr>
 </tbody>
 </table>
 </div>
@@ -252,9 +251,8 @@ in its TLS certificate SANs (<code>controlPlane.proxy.extraSANs</code> in <code>
   :30417   → OTel Collector gRPC           (NodePort, charts/observability)
   :30990   → pool-manager Forgejo webhooks  (listened by pool-manager)
   :30998   → Operator opencode server       (just operator)
-  :30999   → opencode relay                 (just opencode-relay)
-  :31000+  → OpenChamber web UIs            (DevContainer port mapping)
-  :32000+  → opencode API servers           (DevContainer port mapping)
+  :30999   → goose relay (planned follow-up; not yet implemented)
+  :32000+  → goose ACP servers              (DevContainer port mapping)
 </code></pre>
 <h2 id="forgejo-access"><a class="header" href="#forgejo-access">Forgejo Access</a></h2>
 <ul>

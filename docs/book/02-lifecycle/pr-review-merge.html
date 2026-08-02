@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+            window.path_to_searchindex_js = "../searchindex-c3c2f1c1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc407396.js"></script>
@@ -251,7 +251,7 @@
 </li>
 </ul>
 <h2 id="health-monitor"><a class="header" href="#health-monitor">Health Monitor</a></h2>
-<p>The <code>health_monitor</code> listener runs on every 3rd <code>ReconciliationTick</code>. For each claimed member, it checks whether the agent’s opencode API is alive.</p>
+<p>The <code>health_monitor</code> listener runs on every 3rd <code>ReconciliationTick</code>. For each claimed member, it checks whether the agent’s goose ACP server is alive.</p>
 <p>If the agent is not responding and no PR exists for the issue:</p>
 <ul>
 <li><strong>If <code>chaos-passed</code> is set</strong>: nudges the agent to create a PR (one-shot via <code>nudge_create_pr</code> flag)</li>

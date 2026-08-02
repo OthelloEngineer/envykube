@@ -9,7 +9,7 @@ cluster     := "agent-platform"
 context     := "k3d-agent-platform"
 registry_config := "registries.yaml"           # containerd mirrors — HTTP pulls from Forgejo's registry
 kubeconfigs := "$HOME/.local/share/agent-kubeconfigs"      # where per-agent static kubeconfigs land
-opencodes   := "$HOME/.local/share/agent-opencode"         # where per-agent opencode.json land
+gooses      := "$HOME/.local/share/agent-goose"            # where per-agent goose config dirs land
 obs_ns      := "observability"
 
 # Upstream chart versions — pinned so a rebuild is reproducible (see values/*.yaml for config)
@@ -19,8 +19,7 @@ grafana_version := "10.5.15"
 ksm_version     := "4.16.0"                      # kube-state-metrics for host cluster metrics
 np_base     := "30000"                        # agent API NodePort = np_base + index
 np_max      := "30050"                         # end of the pre-published range
-op_base     := "31000"                         # OpenChamber web UI port = op_base + index
-oc_base     := "32000"                         # opencode serve API port = oc_base + index
+gs_base     := "32000"                         # goose ACP server port = gs_base + index
 grafana_url := "http://grafana.platform.localhost"
 forgejo_url := "http://forgejo.platform.localhost"
 workspaces  := "$HOME/.local/share/agent-workspaces"  # per-agent git workspaces
@@ -362,16 +361,9 @@ watch-dashboards interval_sec="10":
         sleep {{interval_sec}}
     done
 
-# opencode relay — aggregates all agent opencode API servers behind one port.
-# Routes /agent/<name>/api/* to that agent's opencode serve. GET / lists all
-# agents with session counts. Start once: just opencode-relay
-# Stop:  pkill -f 'python3 scripts/oc-relay.py'
-opencode-relay:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    export OC_BASE="{{oc_base}}"
-    echo "→ Starting opencode relay on http://localhost:30999 ..."
-    python3 scripts/oc-relay.py
+# goose relay — aggregates all agent goose ACP servers behind one port.
+# (Not yet implemented — see docs/07-appendix/harness-evaluation.md for the
+# migration follow-ups. GET /status per agent is reachable directly.)
 
 # operator — run the operator opencode server (host-level permissions, custom tools).
 # Start once: just operator
@@ -388,7 +380,7 @@ operator port="30998":
 # warm-pool reconciler — maintain a pool of idle vClusters and claim one per
 # ready-labelled Forgejo issue. Human-supervised by default; add --auto for
 # unattended mode.
-#   just pool             → human-supervised (interactive opencode)
+#   just pool             → human-supervised (interactive goose)
 #   just pool --auto      → unattended (auto-approve permissions)
 pool auto="":
     #!/usr/bin/env bash
@@ -423,7 +415,7 @@ _check-name name:
 _check-roots:
     #!/usr/bin/env bash
     set -euo pipefail
-    for root in "{{workspaces}}" "{{kubeconfigs}}" "{{opencodes}}"; do
+    for root in "{{workspaces}}" "{{kubeconfigs}}" "{{gooses}}"; do
       case "$root" in
         "" | "/" | "$HOME" | "$HOME/" )
           echo "ERROR: unsafe storage root '$root' — is \$HOME set?" >&2; exit 1 ;;
@@ -522,7 +514,7 @@ workspace name index repo_url: (_check-name name) _check-roots
     # delete the whole workspaces root and every other agent's clone with it.
     ws="{{workspaces}}/{{name}}"
     kc="{{kubeconfigs}}/{{name}}.yaml"
-    oc="{{opencodes}}/{{name}}.json"
+    gc="{{gooses}}/{{name}}"
 
     if [ ! -f "$kc" ]; then
       echo "ERROR: kubeconfig not found at $kc — run 'just provision {{name}} <index>' first." >&2
@@ -549,28 +541,83 @@ workspace name index repo_url: (_check-name name) _check-roots
     git clone "{{repo_url}}" "$ws"
     # Make workspace writable by the container agent user (UID may not match host)
     chmod -R ugo+rwX "$ws"
-    # Agent name file — used by the opencode relay for discovery
+    # Agent name file — used for session naming and discovery
     echo "{{name}}" > "$ws/.agent-name"
 
-    ui_port=$(( {{op_base}} + {{index}} ))
-    oc_port=$(( {{oc_base}} + {{index}} ))
+    gs_port=$(( {{gs_base}} + {{index}} ))
 
-    # Copy DevContainer config, agent skills, commands, and instructions into the workspace
-    mkdir -p "$ws/.devcontainer" "$ws/.opencode/skills/agentic-k8s-platform" "$ws/.opencode/commands" "$ws/.opencode/agents"
+    # Copy DevContainer config, goose skills, hints, and instructions into the workspace.
+    # .agents/skills is discovered by goose from the project root (/workspace); .goosehints
+    # is the always-on orientation file (both are gitignored for the agent's repo).
+    mkdir -p "$ws/.devcontainer" "$ws/.agents/skills/agentic-k8s-platform"
     cp .devcontainer/Dockerfile .devcontainer/devcontainer.json "$ws/.devcontainer/"
-    cp .devcontainer/start-openchamber.sh .devcontainer/curl-shim.sh "$ws/.devcontainer/"
-    cp .opencode/skills/agentic-k8s-platform/SKILL.md "$ws/.opencode/skills/agentic-k8s-platform/"
-    cp .opencode/commands/*.md "$ws/.opencode/commands/" 2>/dev/null || true
-    cp .opencode/agents/*.md "$ws/.opencode/agents/" 2>/dev/null || true
+    cp .devcontainer/start-goose.sh .devcontainer/curl-shim.sh "$ws/.devcontainer/"
+    cp .agents/skills/agentic-k8s-platform/SKILL.md "$ws/.agents/skills/agentic-k8s-platform/"
+    cp .goosehints "$ws/.goosehints" 2>/dev/null || true
     cp AGENTS.md "$ws/" 2>/dev/null || true
 
-    # Patch devcontainer.json with per-agent port mappings (OpenChamber UI + opencode API)
-    sed -i "s|\"--add-host=forgejo.platform.localhost:host-gateway\"|\"-p\",\n      \"${oc_port}:4096\",\n      \"-p\",\n      \"${ui_port}:3000\",\n      \"--add-host=forgejo.platform.localhost:host-gateway\"|" "$ws/.devcontainer/devcontainer.json"
+    # Patch devcontainer.json with the per-agent goose ACP port mapping
+    sed -i "s|\"--add-host=forgejo.platform.localhost:host-gateway\"|\"-p\",\n      \"${gs_port}:4096\",\n      \"--add-host=forgejo.platform.localhost:host-gateway\"|" "$ws/.devcontainer/devcontainer.json"
 
-    # Generate per-agent opencode config (model overridable via AGENT_MODEL; provider + guardrails baked in)
-    mkdir -p {{opencodes}}
-    agent_model="${AGENT_MODEL:-deepseek/deepseek-v4-flash}"
-    python3 -c 'import json; cfg={"$schema":"https://opencode.ai/config.json","model":"'"$agent_model"'","provider":{"deepseek":{"npm":"@ai-sdk/openai-compatible","name":"DeepSeek","options":{"baseURL":"https://api.deepseek.com","apiKey":"'"$DEEPSEEK_API_KEY"'"},"models":{"deepseek-v4-flash":{"name":"DeepSeek V4 Flash"}}}},"enabled_providers":["deepseek"],"permission":{"bash":{"kubectl port-forward *":"deny","kubectl expose *--type=LoadBalancer*":"deny","kubectl expose *--type LoadBalancer*":"deny","kubectl create service loadbalancer*":"deny","kubectl delete *--all*":"deny","kubectl delete svc kubernetes*":"deny","*":"allow"}},"plugin":[["@devtheops/opencode-plugin-otel",{"enabled":True,"endpoint":"http://host.docker.internal:30048","protocol":"grpc","resourceAttributes":"deployment.environment=agentic-k8s-platform"}]],"mcp":{"grafana":{"type":"local","command":["mcp-grafana"],"environment":{"GRAFANA_URL":"http://grafana.platform.localhost","GRAFANA_SERVICE_ACCOUNT_TOKEN":"'"$GRAFANA_SERVICE_ACCOUNT_TOKEN"'"}},"k8s":{"type":"local","command":["kubectl-mcp-server"],"environment":{"KUBECONFIG":"/home/agent/.kube/config"}}},"references":{"workspace":{"path":"/workspace","description":"Agent workspace"}}}; open("'"$oc"'","w").write(json.dumps(cfg,indent=2)+"\n")'
+    # Generate the per-agent goose config (model overridable via AGENT_MODEL).
+    # Layout: config.yaml + custom_providers/deepseek.json + acp-secret, mounted
+    # read-only at /home/agent/.config/goose. The DeepSeek key is NOT stored here —
+    # it is injected as a container env var (DEEPSEEK_API_KEY) referenced by the
+    # custom provider's api_key_env.
+    mkdir -p "{{gooses}}/{{name}}/custom_providers"
+    agent_model="${AGENT_MODEL:-deepseek-v4-flash}"
+    openssl rand -hex 32 > "$gc/acp-secret" 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$gc/acp-secret"
+    cat > "$gc/custom_providers/deepseek.json" <<EOF
+    {
+      "name": "deepseek",
+      "engine": "openai",
+      "display_name": "DeepSeek",
+      "description": "DeepSeek API (OpenAI-compatible)",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "base_url": "https://api.deepseek.com/v1/chat/completions",
+      "models": [
+        { "name": "$agent_model", "context_limit": 128000 }
+      ],
+      "supports_streaming": true,
+      "requires_auth": true
+    }
+    EOF
+    cat > "$gc/config.yaml" <<EOF
+    active_provider: deepseek
+    GOOSE_MODEL: $agent_model
+    GOOSE_MODE: auto
+    GOOSE_MAX_TURNS: 200
+    GOOSE_CLI_MIN_PRIORITY: 0.9
+    otel_exporter_otlp_endpoint: "http://host.docker.internal:30049"
+    otel_exporter_otlp_timeout: 5000
+    extensions:
+      developer:
+        type: builtin
+        name: developer
+        enabled: true
+        bundled: true
+        timeout: 300
+      grafana:
+        type: stdio
+        name: grafana
+        enabled: true
+        cmd: mcp-grafana
+        args: []
+        envs:
+          GRAFANA_URL: http://grafana.platform.localhost
+        env_keys:
+          - GRAFANA_SERVICE_ACCOUNT_TOKEN
+        timeout: 300
+      k8s:
+        type: stdio
+        name: k8s
+        enabled: true
+        cmd: kubectl-mcp-server
+        args: []
+        envs:
+          KUBECONFIG: /home/agent/.kube/config
+        timeout: 300
+    EOF
 
     echo "→ Building DevContainer image..."
     devcontainer build --workspace-folder "$ws"
@@ -579,13 +626,13 @@ workspace name index repo_url: (_check-name name) _check-roots
     # devcontainer up internally does exec into the container; CWD must be
     # on a path that maps into the container mount namespace (the workspace dir)
     cd "$ws"
-    KUBECONFIG_PATH="$kc" OPENCODE_CONFIG_PATH="$oc" \
+    KUBECONFIG_PATH="$kc" GOOSE_CONFIG_PATH="$gc" \
       devcontainer up --workspace-folder "$ws"
 
-    echo "→ Starting OpenChamber web UI..."
+    echo "→ Starting goose ACP server..."
     container_id=$(docker ps -q --filter "label=devcontainer.local_folder=$(readlink -f "$ws")" | head -1)
     if [ -n "$container_id" ]; then
-      docker exec "$container_id" start-openchamber || true
+      docker exec "$container_id" start-goose || true
     fi
 
     # Sync existing dashboards from this agent's vCluster to Grafana now.
@@ -595,25 +642,26 @@ workspace name index repo_url: (_check-name name) _check-roots
     echo ""
     echo "✓ Workspace ready at $ws"
     echo ""
-    echo "  OpenChamber:  http://localhost:$ui_port  (web UI — chat, diff, git, terminal)"
-    echo "  OpenCode API: http://localhost:$oc_port  (programmatic — sessions, prompts)"
-    echo "  OpenCode CLI: devcontainer exec --workspace-folder $ws opencode"
-    echo "  Shell:        docker exec -it \$(docker ps -q --filter label=devcontainer.local_folder=$ws | head -1) bash"
+    echo "  Goose ACP:   http://localhost:$gs_port  (attach goose Desktop: Settings → goose Server → external URL + secret)"
+    echo "  Goose secret: $gc/acp-secret"
+    echo "  Goose CLI:   devcontainer exec --workspace-folder $ws goose session -r -n pool-{{name}}-i<issue>"
+    echo "  Shell:       docker exec -it \$(docker ps -q --filter label=devcontainer.local_folder=$ws | head -1) bash"
 
-# Open the OpenChamber web UI for an agent (or restart it if needed)
+# Restart the goose ACP server for an agent (needed after editing its goose config)
 ui name index="0":
     #!/usr/bin/env bash
     set -euo pipefail
     ws="{{workspaces}}/{{name}}"
-    ui_port=$(( {{op_base}} + {{index}} ))
+    gs_port=$(( {{gs_base}} + {{index}} ))
     container_id=$(docker ps -q --filter "label=devcontainer.local_folder=$(readlink -f "$ws")" 2>/dev/null | head -1)
     if [ -z "$container_id" ]; then
       echo "ERROR: DevContainer not running for {{name}}. Run 'just workspace {{name}} {{index}} <repo-url>' first." >&2
       exit 1
     fi
-    docker exec "$container_id" start-openchamber 2>/dev/null || true
-    echo "OpenChamber → http://localhost:$ui_port"
-    -@xdg-open "http://localhost:$ui_port" 2>/dev/null || true
+    docker exec "$container_id" pkill -f "goose serve" 2>/dev/null || true
+    sleep 1
+    docker exec "$container_id" start-goose 2>/dev/null || true
+    echo "Goose ACP → http://localhost:$gs_port (secret: {{gooses}}/{{name}}/acp-secret)"
 
 # Default-deny cross-agent network traffic (works with any CNI). Toggle:
 #   just network-policy my-agent          → on
@@ -678,7 +726,7 @@ kubeconfig name:
     done
     echo "✓ {{kubeconfigs}}/{{name}}.yaml (NodePort $port)"
 
-# Tear down an agent (vCluster + namespace + kubeconfig + opencode config + DevContainer)
+# Tear down an agent (vCluster + namespace + kubeconfig + goose config + DevContainer)
 deprovision name: (_check-name name) _check-roots
     #!/usr/bin/env bash
     set -uo pipefail
@@ -692,8 +740,8 @@ deprovision name: (_check-name name) _check-roots
     [ -n "$cids" ] && docker rm -f $cids >/dev/null 2>&1 || true
     rm -rf -- "$ws" 2>/dev/null || true
     rm -f -- \
-      "{{kubeconfigs}}/$name.yaml" "{{kubeconfigs}}/$name.host.yaml" \
-      "{{opencodes}}/$name.json"
+      "{{kubeconfigs}}/$name.yaml" "{{kubeconfigs}}/$name.host.yaml"
+    rm -rf -- "{{gooses}}/$name"
     echo "✓ $name torn down."
 
 # ── Chaos gate ──────────────────────────────────────────────────────────────
