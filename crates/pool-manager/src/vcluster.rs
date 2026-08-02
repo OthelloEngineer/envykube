@@ -97,13 +97,19 @@ pub async fn claim_member(name: &str, index: u32, repo_url: &str) -> (bool, Opti
     let existing = existing_workspace_path(name);
     if let Some(ref ws) = existing {
         if devcontainer_running(ws).await {
-            info!(name, ?ws, "workspace and DevContainer already up — claim skipped");
-            return (true, existing.clone());
+            // Verify the workspace's git remote matches the expected repo
+            let remote_ok = workspace_remote_matches(ws, repo_url).await;
+            if remote_ok {
+                info!(name, ?ws, "workspace and DevContainer already up — claim skipped");
+                return (true, existing.clone());
+            }
+            warn!(name, ?ws, repo_url, "workspace exists but remote doesn't match — re-provisioning");
+        } else {
+            warn!(
+                name,
+                ?ws, "workspace exists but its DevContainer is not running — re-claiming"
+            );
         }
-        warn!(
-            name,
-            ?ws, "workspace exists but its DevContainer is not running — re-claiming"
-        );
     }
 
     info!(name, index, repo_url, "claiming vCluster with workspace");
@@ -191,5 +197,20 @@ async fn devcontainer_running(workspace: &str) -> bool {
     {
         Ok(out) => !out.stdout.is_empty(),
         Err(_) => false,
+    }
+}
+
+/// Check whether the git remote of the workspace matches the expected repo URL.
+async fn workspace_remote_matches(workspace: &str, expected_url: &str) -> bool {
+    let output = Command::new("git")
+        .args(["-C", workspace, "remote", "get-url", "origin"])
+        .output()
+        .await;
+    match output {
+        Ok(out) if out.status.success() => {
+            let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            url.contains(expected_url) || expected_url.contains(&url)
+        }
+        _ => false,
     }
 }

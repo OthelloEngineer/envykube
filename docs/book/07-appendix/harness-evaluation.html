@@ -1,0 +1,592 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Harness Evaluation - Agentic Kubernetes Platform</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-fc407396.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Agentic Kubernetes Platform</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="agent-harness-evaluation"><a class="header" href="#agent-harness-evaluation">Agent Harness Evaluation</a></h1>
+<p>Survey of coding-agent harnesses as alternatives to OpenCode, scored against this
+platform’s constraints. Written 2026-07-30.</p>
+<blockquote>
+<p><strong>Claim provenance.</strong> The “Current coupling” section is verified against this
+repository’s source. Everything about third-party harnesses comes from their upstream
+docs and secondary sources as of 2026-07-30 — treat it as a starting point for a spike,
+not as verified behaviour. Items needing confirmation are listed under
+<a href="#open-questions">Open questions</a>.</p>
+</blockquote>
+<h2 id="why-this-matters"><a class="header" href="#why-this-matters">Why this matters</a></h2>
+<p>The platform’s premise is that harness quality is the independent variable — a better
+harness lets a smaller model iterate usefully. That makes the harness a component we
+should be able to swap and measure, not a fixed dependency. Today it is a fixed
+dependency: <code>pool-manager</code> shells out to a specific binary with a specific argv.</p>
+<h2 id="current-coupling-surface"><a class="header" href="#current-coupling-surface">Current coupling surface</a></h2>
+<p>Verified against source:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Coupling</th><th>Location</th><th>Detail</th></tr>
+</thead>
+<tbody>
+<tr><td>Prompt delivery</td><td><code>crates/pool-manager/src/agent.rs:40</code></td><td>Shells out <code>opencode run --session &lt;sid&gt; &lt;text&gt; --print-logs</code> with <code>OPENCODE_SERVER_URL</code></td></tr>
+<tr><td>Why shell-out, not HTTP</td><td><code>crates/pool-manager/src/agent.rs:7</code></td><td>“The HTTP session API’s queue delivery mode does not trigger model execution”</td></tr>
+<tr><td>Port convention</td><td><code>crates/pool-manager/src/agent.rs:18</code></td><td><code>32000 + index</code></td></tr>
+<tr><td>Liveness probe</td><td><code>crates/pool-manager/src/agent.rs:119</code></td><td><code>curl -X POST /api/session</code>, expects HTTP 200</td></tr>
+<tr><td>Silent-failure mode</td><td><code>crates/pool-manager/src/vcluster.rs:95</code></td><td>Connection on the opencode port succeeds but the card “silently goes nowhere”</td></tr>
+<tr><td>In-pod server</td><td><code>.devcontainer/start-openchamber.sh</code></td><td><code>opencode serve --port 4096</code> plus <code>openchamber serve --port 3000</code></td></tr>
+<tr><td>Model + provider</td><td><code>opencode.jsonc</code></td><td>DeepSeek via <code>@ai-sdk/openai-compatible</code>, <code>enabled_providers</code> allowlist</td></tr>
+<tr><td>Permission gating</td><td><code>opencode.jsonc</code></td><td><code>permission.bash</code> glob deny-list for <code>port-forward</code>, <code>LoadBalancer</code>, <code>delete --all</code></td></tr>
+<tr><td>MCP servers</td><td><code>opencode.jsonc</code></td><td><code>mcp-grafana</code> and <code>kubectl-mcp-server</code></td></tr>
+<tr><td>Telemetry</td><td><code>opencode.jsonc</code></td><td><code>@devtheops/opencode-plugin-otel</code></td></tr>
+<tr><td>Per-agent UI</td><td><code>docs/single-pane-of-glass.md</code></td><td>OpenChamber, pointed at the OpenCode HTTP server</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two known pain points motivate the survey:</p>
+<ol>
+<li><strong>Prompt delivery is a workaround.</strong> The documented queue-delivery bug forces a
+per-prompt subprocess instead of using the HTTP API directly.</li>
+<li><strong>Model config is silently ignorable.</strong> <code>opencode serve</code> has been observed ignoring the
+mounted model config and running a rate-limited free model, with agents stalling
+silently rather than erroring.</li>
+</ol>
+<p>A third limitation is acknowledged in <code>opencode.jsonc</code> itself: bash-string matching cannot
+inspect applied YAML, so a LoadBalancer Service created via <code>kubectl apply -f svc.yaml</code>
+is not caught by the deny-list.</p>
+<h2 id="evaluation-criteria"><a class="header" href="#evaluation-criteria">Evaluation criteria</a></h2>
+<p>Derived from the platform’s actual constraints:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Criterion</th><th>Why it binds</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Remote API</strong></td><td>Agents run in pods. <code>pool-manager</code> has no shared filesystem with them.</td></tr>
+<tr><td><strong>Structured events</strong></td><td>Autonomous operation needs a reliable “agent is settled” signal, not process exit.</td></tr>
+<tr><td><strong>Mid-flight steering</strong></td><td>Forgejo issue/PR comments must reach an already-working session.</td></tr>
+<tr><td><strong>Provider-agnostic</strong></td><td>Digital sovereignty: OpenAI-compatible endpoints, vLLM, Ollama, llama.cpp.</td></tr>
+<tr><td><strong>Permission gating</strong></td><td>The kubectl deny-list is policy, not advice.</td></tr>
+<tr><td><strong>MCP or equivalent</strong></td><td>Two MCP servers in use today.</td></tr>
+<tr><td><strong>Token-efficient tools</strong></td><td>Small models degrade as the tool surface grows.</td></tr>
+<tr><td><strong>Traceability</strong></td><td>A human must be able to follow a long-running agent’s conversation that was <em>started by automation</em>. See <a href="#traceability-and-progress">Traceability and progress</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="comparison"><a class="header" href="#comparison">Comparison</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Harness</th><th>Lang / License</th><th>Remote API</th><th>Provider-agnostic</th><th>Permission gating</th><th>MCP</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Goose</strong></td><td>Rust / Apache-2.0</td><td><code>goosed</code> REST+SSE, 103 endpoints; <code>goose serve</code> → ACP over HTTP/WS planned</td><td>Yes, incl. Ollama/local</td><td>Via extensions</td><td>Native — stdio, builtin, streamable_http</td></tr>
+<tr><td><strong>Codex CLI</strong></td><td>Rust / Apache-2.0</td><td>App Server: bidirectional JSON-RPC 2.0 + WebSocket, <code>--remote</code>, <code>codex exec-server</code></td><td>Yes, <code>config.toml</code> <code>model_providers</code></td><td>Sandbox + approval policy</td><td>Yes</td></tr>
+<tr><td><strong>OpenHands</strong></td><td>Python / MIT</td><td>Agent Server REST API, multi-agent-per-host</td><td>Yes — vLLM, Ollama, any OAI-compatible</td><td>Sandboxed runtime</td><td>Yes</td></tr>
+<tr><td><strong>PI</strong></td><td>TS / MIT</td><td>RPC over stdio only — no HTTP</td><td>Yes, <code>registerProvider</code></td><td><code>tool_call</code> hook, DIY</td><td>No — community adapter</td></tr>
+<tr><td><strong>OpenCode</strong> (current)</td><td>TS / MIT</td><td><code>opencode serve</code>, OpenAPI</td><td>Yes</td><td>Declarative bash globs</td><td>Native</td></tr>
+<tr><td><strong>Continue</strong> (<code>cn</code>)</td><td>TS / Apache-2.0</td><td>Headless <code>-p</code>, weak server story</td><td>Yes, first-class Ollama</td><td>Declarative <code>permissions.yaml</code></td><td>Yes</td></tr>
+<tr><td><strong>Claude Agent SDK</strong></td><td>TS / Python</td><td><code>-p --output-format stream-json</code>, SDK</td><td><strong>No</strong> — Anthropic-bound</td><td>Best-in-class hooks</td><td>Native</td></tr>
+<tr><td><strong>AgentAPI</strong> (wrapper)</td><td>Go / MIT</td><td>Unified HTTP over 11 harnesses</td><td>Inherits</td><td>Inherits</td><td>Inherits</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="candidate-notes"><a class="header" href="#candidate-notes">Candidate notes</a></h2>
+<h3 id="goose--closest-drop-in"><a class="header" href="#goose--closest-drop-in">Goose — closest drop-in</a></h3>
+<p>Has what PI lacks: a real HTTP API with SSE, many concurrent sessions, and per-session
+extension enable/disable, which maps onto a pool where each agent needs a different MCP
+surface. The two existing MCP servers move over unchanged.</p>
+<p><strong>Recipes</strong> are YAML bundling instructions, required extensions, parameters and retry
+logic — close in shape to the <code>.chaos.yaml</code> plus AGENTS.md pattern, with the chaos-retry
+loop expressible declaratively.</p>
+<p>Risk: the 103-endpoint bespoke API is mid-consolidation into a single <code>goose serve</code>
+speaking ACP over HTTP/WebSocket. Building against today’s surface means building against
+something scheduled to change.</p>
+<h3 id="codex-cli--best-engineered-transport"><a class="header" href="#codex-cli--best-engineered-transport">Codex CLI — best-engineered transport</a></h3>
+<p>The App Server is a documented bidirectional JSON-RPC 2.0 protocol that OpenAI extracted
+so one agent core powers CLI, desktop, IDE and web — a real protocol with real consumers
+rather than a bolted-on automation mode. WebSocket transport, a <code>--remote</code> flag, and an
+experimental <code>codex exec-server</code> for headless plus remote. <code>codex exec --json</code> gives a
+JSONL event stream for the one-shot path.</p>
+<p>Sovereignty works via <code>config.toml</code> <code>model_providers</code> (<code>base_url</code>, <code>env_key</code>, <code>wire_api</code>).
+Documented caveat: custom OpenAI-compatible gateways outside Codex’s built-in OSS mode
+must be <em>behaviourally</em> compatible, and troubleshooting cost is higher. A hosted DeepSeek
+endpoint should be fine; a homegrown vLLM gateway is where this bites.</p>
+<h3 id="openhands--strongest-autonomous-and-forge-story"><a class="header" href="#openhands--strongest-autonomous-and-forge-story">OpenHands — strongest autonomous and forge story</a></h3>
+<p>Its Agent Server is a REST API explicitly for running multiple agents on a single machine
+— which is <code>pool-manager</code>’s job description. Headless <code>-t</code> / <code>--headless</code> / <code>--resume</code>.
+MIT, provider-agnostic including vLLM and Ollama.</p>
+<p>It already implements the comment-trigger pattern this platform hand-rolls: an
+<code>@openhands-agent</code> comment or a <code>fix-me</code> label fires the resolver.</p>
+<p>Two objections. Forgejo/Gitea support is an open request (issue #9354), not a feature —
+even self-hosted GitLab still has hardcoded <code>gitlab.com</code> references (issue #7055), so the
+forge layer stays ours. And it wants a sandbox container plus a headless browser per agent,
+which may be redundant given each agent already gets a vCluster.</p>
+<h3 id="pi--best-harness-to-reshape"><a class="header" href="#pi--best-harness-to-reshape">PI — best harness to reshape</a></h3>
+<p>Covered in full separately; summary of fit:</p>
+<ul>
+<li><code>steer</code> / <code>follow_up</code> are first-class RPC commands — exactly the semantics currently
+hand-rolled around the queue-delivery bug.</li>
+<li><code>agent_settled</code> is distinct from <code>agent_end</code> and means no retry, compaction or
+continuation is pending — the edge the state machine wants.</li>
+<li><code>--provider</code> / <code>--model</code> on argv cannot be silently ignored the way a config file in a
+search path can, which addresses the model-config blocker structurally.</li>
+<li>The <code>tool_call</code> hook receives mutable <code>event.input</code> and can <code>return { block: true, reason }</code>.
+That reimplements the deny-list <em>and</em> fixes the YAML-inspection gap, since a hook can open
+the referenced file. Note a native allow/deny policy-file feature is only an open request
+upstream (issue #4459).</li>
+</ul>
+<p>Cost: no HTTP server at all. RPC is strictly JSONL over stdin/stdout, so the transport is
+ours to build — see <a href="#kagent--prior-art-for-the-transport">the shim pattern</a>.</p>
+<h3 id="kagent--prior-art-for-the-transport"><a class="header" href="#kagent--prior-art-for-the-transport">kagent — prior art for the transport</a></h3>
+<p>Not a harness. A CNCF Sandbox, Kubernetes-native orchestrator <em>of</em> harnesses from Solo.io,
+which has independently arrived at this platform’s design: agents and tools as CRDs driven
+by kubectl, and an <code>AgentHarness</code> CRD whose entire job is provisioning and
+lifecycle-managing a long-running remote coding-agent sandbox.</p>
+<p>The load-bearing detail: because its substrate only exposes network ingress, kagent runs an
+in-sandbox <strong><code>acp-shim</code> that bridges the agent’s stdio ACP server to a WebSocket
+endpoint</strong>. That is precisely the missing piece for any stdio-only harness, PI included.
+Sessions are multiplexed as ACP sessions inside one long-lived actor.</p>
+<p>Caveats: supported backends are OpenClaw and Hermes, not OpenCode, PI or Goose; and it
+builds on Solo.io’s “Agent Substrate”, whose OSS-versus-commercial split needs checking.</p>
+<p>Transferable regardless of adoption: <strong>stdio ACP inside the pod, WebSocket out.</strong></p>
+<h3 id="continue--keeps-permissions-declarative"><a class="header" href="#continue--keeps-permissions-declarative">Continue — keeps permissions declarative</a></h3>
+<p>The permission model is close to a 1:1 match for the current OpenCode deny globs:
+<code>--exclude "Bash(npm install*)"</code>, <code>--allow "Write(**/*.ts)"</code>, persisted in
+<code>~/.continue/permissions.yaml</code>. Headless <code>cn -p</code>, first-class Ollama. Weaker remote API
+story, so it is the right answer only if declarative permission policy is the thing we most
+fear losing.</p>
+<h3 id="agentapi--a-hedge-not-a-foundation"><a class="header" href="#agentapi--a-hedge-not-a-foundation">AgentAPI — a hedge, not a foundation</a></h3>
+<p>Unifies eleven harnesses (Claude Code, Goose, Aider, Gemini, Amp, Codex, OpenCode, Cursor
+CLI, Copilot, AmazonQ, Auggie) behind four HTTP endpoints plus an SSE stream.</p>
+<p>But it works by running an in-memory terminal emulator, converting API calls to keystrokes
+and diffing screen output into messages. There is no structured mode, and its own docs warn
+that TUI changes leak into parsed output. For unattended autonomous runs that is a bad
+foundation, and it is a strict downgrade from the structured <code>opencode serve</code> API already
+in use. Only value: A/B-ing harnesses behind one interface during evaluation.</p>
+<h3 id="ruled-out"><a class="header" href="#ruled-out">Ruled out</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Harness</th><th>Reason</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Agent SDK</td><td>Anthropic-model-bound; conflicts with the sovereignty requirement. Note also the 2026-06-15 billing split moving programmatic use to a separate credit pool.</td></tr>
+<tr><td>Aider</td><td>Scriptable and local-model friendly, but no server or steering model.</td></tr>
+<tr><td>SWE-agent / mini-swe-agent</td><td>Batch and benchmark-oriented. Useful for <em>evaluating</em> harnesses against the thesis, not for long-lived pods.</td></tr>
+<tr><td>Amp, Cursor CLI, Copilot CLI</td><td>Proprietary or hosted-model; sovereignty conflict.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="traceability-and-progress"><a class="header" href="#traceability-and-progress">Traceability and progress</a></h2>
+<h3 id="the-problem"><a class="header" href="#the-problem">The problem</a></h3>
+<p>Sessions driven programmatically by <code>pool-manager</code> are <strong>not visible in OpenChamber’s web
+UI</strong>, so there is no way to follow the conversation of a long-running agent that was started
+from a Forgejo issue. This is a defect in OpenChamber, not something to design around here.</p>
+<p>The generalisable lesson is what to screen candidates on:</p>
+<blockquote>
+<p><strong>Is the UI a client of the same session store the automation drives?</strong></p>
+</blockquote>
+<p>Where the answer is no, the UI keeps a second, competing notion of what a session is — and
+any harness with that shape can reproduce this failure in a new costume.</p>
+<h3 id="scored-on-that-question"><a class="header" href="#scored-on-that-question">Scored on that question</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Tool</th><th>UI type</th><th>Shares sessions with API?</th><th>Live progress channel</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>AgentAPI</strong></td><td>Web, embedded in binary at <code>:3284/chat</code></td><td><strong>By construction</strong> — one TTY</td><td>SSE <code>/events</code>, <code>/status</code> → stable or running</td></tr>
+<tr><td><strong>OpenHands</strong></td><td>Web app</td><td>Yes — UI is a client of the Agent Server</td><td>WebSocket + configurable webhooks + OTEL</td></tr>
+<tr><td><strong>kagent</strong></td><td>Web dashboard, Kubernetes-native</td><td>Yes — by design</td><td>ACP sessions multiplexed in one actor</td></tr>
+<tr><td><strong>Goose</strong></td><td><strong>Desktop Electron app</strong>, not web</td><td>Yes — syncs across clients</td><td>REST+SSE via <code>goosed</code></td></tr>
+<tr><td><strong>Codex CLI</strong></td><td>Web surface is OpenAI cloud only</td><td>Yes across surfaces, but not self-hostable</td><td><code>codex exec --json</code> JSONL</td></tr>
+<tr><td><strong>PI</strong></td><td>None — TUI only</td><td>N/A, but strong raw material</td><td>RPC events plus <code>get_entries</code> cursor</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="openhands--the-purpose-built-answer"><a class="header" href="#openhands--the-purpose-built-answer">OpenHands — the purpose-built answer</a></h3>
+<p>The Agent Server is a REST plus WebSocket server offering full CRUD on conversations <em>and</em>
+events:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Surface</th><th>Detail</th></tr>
+</thead>
+<tbody>
+<tr><td>Conversations</td><td><code>POST /conversations</code>, <code>GET /conversations/{id}</code></td></tr>
+<tr><td>Events</td><td><code>GET /conversations/{id}/events</code>, <code>POST /conversations/{id}/events</code></td></tr>
+<tr><td>Streaming</td><td>WebSocket at <code>/conversations/{id}/events/socket</code></td></tr>
+<tr><td>Storage</td><td><code>workspace/conversations/{id}/</code> containing <code>metadata.json</code> and <code>events.jsonl</code></td></tr>
+<tr><td>Webhooks</td><td>Configurable HTTP method, retry logic, buffering, custom headers</td></tr>
+<tr><td>Auth</td><td>Optional session-based API key; <code>OH_SECRET_KEY</code> encrypts stored LLM keys</td></tr>
+<tr><td>Docs</td><td>OpenAPI at <code>/docs</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Two properties matter for this platform specifically:</p>
+<ul>
+<li><strong>Webhooks land in infrastructure we already run.</strong> <code>crates/pool-manager/src/relay.rs</code>
+already runs an axum listener on <code>cfg.webhook_port</code> with a <code>/webhook</code> route. Agent progress
+becomes another route rather than a new poller.</li>
+<li><strong>OTEL tracing is built in</strong>, so agent traces land in the existing LGTM stack next to
+everything else.</li>
+</ul>
+<p>The append-only event log is the single source of truth — replaying it reconstructs the whole
+conversation, which also gives session restore and debugging. The web app supports trajectory
+replay behind the <code>FEATURE_TRAJECTORY_REPLAY</code> flag.</p>
+<p><strong>Unverified.</strong> The agent-server docs do not explicitly state that an externally-created
+conversation can be opened and followed in the web UI. The architecture implies it, since the
+UI is a client of the same server, but this is an inference and is the first thing a spike
+must confirm — it is precisely the assumption that failed with OpenChamber.</p>
+<h3 id="agentapi--the-only-structural-guarantee"><a class="header" href="#agentapi--the-only-structural-guarantee">AgentAPI — the only structural guarantee</a></h3>
+<p>The web chat UI and the HTTP API are two views of the same in-memory terminal. There is one
+session because there is one TTY, so API and UI cannot diverge. That is exactly the property
+OpenChamber lacks, and AgentAPI wraps OpenCode, so the harness need not change.</p>
+<p>The catch: <strong>AgentAPI must become the driver, not merely the view.</strong> <code>POST /message</code> replaces
+the <code>opencode run</code> shell-out. It cannot run alongside the current path and share a session.</p>
+<p>This partially reverses the earlier verdict in <a href="#agentapi--a-hedge-not-a-foundation">AgentAPI — a hedge, not a foundation</a>.
+The TUI-parsing brittleness argument holds for <em>control</em>; for <em>traceability</em> the failure mode
+is cosmetic, since leaked TUI artifacts in a status view are ugly rather than corrupting. If
+it also drives prompts, the brittleness matters again. That is the trade.</p>
+<h3 id="others"><a class="header" href="#others">Others</a></h3>
+<ul>
+<li><strong>Goose</strong> syncs running sessions across clients, but the client is an Electron desktop app.
+The access model here is a browser hitting per-agent <code>*.{name}.localhost</code> Ingress, which a
+desktop app cannot serve. The community <code>goosecode-server</code> (VS Code server plus Goose in a
+container, session visible in all browser windows) is closer but third-party.</li>
+<li><strong>PI</strong> has no UI but the best primitives to build one: <code>export_html</code> as an RPC command,
+<code>--export</code> as a CLI flag, documented tree-structured JSONL sessions, and <code>get_entries</code> with
+a cursor <code>since</code> parameter explicitly designed for durable incremental polling across
+restarts. Export per turn, serve on the agent’s existing Ingress, link from the issue.</li>
+<li><strong>OpenCode itself</strong> ships more clients than OpenChamber. Verified locally on 1.18.9:
+<code>opencode web</code>, <code>opencode acp</code>, <code>opencode session</code>, <code>opencode export</code>. Relevant to the
+adapter design below — an OpenCode adapter can speak ACP like the others instead of being a
+special case.</li>
+</ul>
+<h3 id="recommended-shape-forgejo-is-the-view"><a class="header" href="#recommended-shape-forgejo-is-the-view">Recommended shape: Forgejo is the view</a></h3>
+<p>Traceability is being pursued through a chat UI, but the human interface is already Forgejo.
+OpenChamber’s session list is a second source of truth competing with <code>pool-manager</code>’s. The
+durable fix is to stop having two.</p>
+<p>Consume the harness event stream in <code>pool-manager</code>, maintain a single status comment on the
+issue — edited in place, not appended, so it does not spam the thread — and link to an
+exported HTML transcript on the agent’s existing Ingress.</p>
+<pre class="mermaid">flowchart LR
+    A[agent harness] --&gt;|event stream| P[pool-manager]
+    P --&gt;|edit status comment| F[Forgejo issue]
+    P --&gt;|export transcript| H[HTML on agent Ingress]
+    F --&gt;|link| H
+</pre>
+
+<p>This yields:</p>
+<ul>
+<li>progress where the human already looks, with no extra UI to keep alive</li>
+<li>state that survives pod restarts, because it lives in Forgejo rather than a UI’s memory</li>
+<li>one writer, so nothing can disagree with it</li>
+</ul>
+<p>Every candidate supports it: PI’s <code>message_update</code> / <code>tool_execution_*</code> / <code>agent_settled</code>,
+OpenHands’ event log and webhooks, Goose’s SSE, Codex’s JSONL. Building this makes the choice
+of UI much less load-bearing, which is the point.</p>
+<h2 id="recommendation"><a class="header" href="#recommendation">Recommendation</a></h2>
+<blockquote>
+<p><strong>Note.</strong> The sequencing below was written before the traceability analysis. Weighing
+traceability moves <strong>OpenHands</strong> to the front, since webhooks plus OTEL plus a web UI that
+is a client of the same server addresses the requirement directly. The trait-boundary
+argument is unchanged and is what makes the comparison runnable either way.</p>
+</blockquote>
+<p>Stop coupling <code>pool-manager</code> to a harness CLI. Replace the <code>Agent</code> impl with an
+ACP-shaped trait — <code>new_session</code>, <code>prompt</code>, <code>cancel</code>, plus a permission callback — and make
+each harness an adapter behind it. The comparison above then becomes an experiment the
+platform can actually run, which is what the platform is for.</p>
+<pre class="mermaid">flowchart LR
+    L[listeners] --&gt; T[AgentHarness trait]
+    T --&gt; A1[opencode adapter]
+    T --&gt; A2[goose adapter]
+    T --&gt; A3[pi adapter]
+    A1 --&gt; P1[HTTP - opencode serve]
+    A2 --&gt; P2[HTTP plus SSE - goosed]
+    A3 --&gt; P3[acp-shim WebSocket to stdio RPC]
+</pre>
+
+<p>Sequencing:</p>
+<ol>
+<li><strong>Keep OpenCode running.</strong> It is the control arm.</li>
+<li><strong>Add an OpenHands adapter first.</strong> It scores highest once traceability is weighted, and
+its webhook plus OTEL surfaces plug into <code>relay.rs</code> and the LGTM stack that already exist.
+First task in the spike is confirming the <a href="#openhands--the-purpose-built-answer">unverified web-UI assumption</a>
+— if an API-created conversation cannot be followed in the UI, the main reason to prefer it
+evaporates and Goose moves up.</li>
+<li><strong>Add PI behind the same trait second</strong>, using the acp-shim pattern. This is where the
+steering and reshapeability payoff is, and it is also the test of whether the boundary
+holds for a stdio-only harness.</li>
+</ol>
+<p>Goose remains the cheapest pure-transport validation — HTTP today, no shim, no MCP migration
+— and is the fallback if OpenHands’ runtime weight or its Forgejo gap proves disqualifying.</p>
+<p>On transport for stdio-only harnesses, <code>kubectl exec -i</code> is a viable substitute for the
+<code>32000 + index</code> host-port mapping and is arguably better: no exposed port, and it fails
+loudly rather than reproducing the silent black hole in <code>vcluster.rs:95</code>. A per-prompt
+<code>kubectl exec -- pi --session &lt;id&gt; -p "&lt;text&gt;"</code> is near 1:1 with today’s shell-out and more
+durable, since session state lives in on-disk JSONL. It does <em>not</em> support steering, which
+needs a long-lived attached process — hence the shim.</p>
+<h2 id="open-questions"><a class="header" href="#open-questions">Open questions</a></h2>
+<p>Confirm before committing:</p>
+<ul>
+<li>Has <code>goose serve</code> — the consolidated ACP-over-HTTP/WebSocket surface — actually shipped,
+or is it still only a roadmap item?</li>
+<li>Is ACP’s remote transport past “work in progress”? The spec site lists HTTP and WebSocket
+as under development.</li>
+<li>Is Solo.io’s “Agent Substrate” fully open source, or does kagent’s <code>AgentHarness</code> path
+imply a commercial dependency?</li>
+<li>Does <code>pi-mcp-adapter</code>’s single-proxy-tool approach (~200 tokens versus loading every tool
+definition upfront) actually hold up with <code>kubectl-mcp-server</code> and <code>mcp-grafana</code>?</li>
+<li><strong>Can an OpenHands conversation created via <code>POST /conversations</code> be opened and followed in
+the web UI?</strong> This is the load-bearing unverified claim behind the current recommendation.</li>
+<li>Does OpenHands’ webhook payload carry enough detail to drive a Forgejo status comment, or
+does it require a follow-up <code>GET /conversations/{id}/events</code> per notification?</li>
+<li>What replaces OpenChamber for per-agent UI under any non-OpenCode harness — or does the
+<a href="#recommended-shape-forgejo-is-the-view">Forgejo-as-view</a> approach remove the need?</li>
+</ul>
+<h2 id="sources"><a class="header" href="#sources">Sources</a></h2>
+<ul>
+<li><a href="https://github.com/aaif-goose/goose/discussions/7697">Goose client/server architecture</a></li>
+<li><a href="https://block.github.io/goose/docs/guides/recipes/recipe-reference/">Goose recipe reference</a></li>
+<li><a href="https://codex.danielvaughan.com/2026/04/15/codex-app-server-complete-guide/">Codex App Server guide</a></li>
+<li><a href="https://github.com/OpenHands/OpenHands">OpenHands</a> · <a href="https://github.com/OpenHands/OpenHands/issues/9354">Gitea/Forgejo support request</a></li>
+<li><a href="https://github.com/OpenHands/software-agent-sdk/tree/main/openhands-agent-server/openhands/agent_server">OpenHands Agent Server source</a> · <a href="https://docs.openhands.dev/sdk/guides/observability">observability and tracing</a> · <a href="https://deepwiki.com/All-Hands-AI/OpenHands/12.2-event-storage-and-replay">event storage and replay</a> · <a href="https://github.com/OpenHands/OpenHands/pull/6348">trajectory replay PR</a></li>
+<li><a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sessions.md">PI sessions</a></li>
+<li><a href="https://deepwiki.com/aaif-goose/goose/5-server-and-api-layer-%28goose-server%29">Goose server and API layer</a> · <a href="https://github.com/PlatOps-AI/goosecode-server">goosecode-server</a></li>
+<li><a href="https://coder.com/docs/ai-coder/tasks">Coder Tasks</a> — production use of the AgentAPI pattern</li>
+<li><a href="https://github.com/earendil-works/pi">PI repo</a> · <a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc.md">RPC mode</a> · <a href="https://github.com/earendil-works/pi/discussions/4444">ACP discussion</a></li>
+<li><a href="https://kagent.dev/docs/kagent/concepts/agent-harness">kagent AgentHarness</a> · <a href="https://github.com/kagent-dev/kagent">kagent repo</a></li>
+<li><a href="https://docs.continue.dev/cli/tool-permissions">Continue tool permissions</a></li>
+<li><a href="https://github.com/coder/agentapi">AgentAPI</a></li>
+<li><a href="https://agentclientprotocol.com/">Agent Client Protocol</a></li>
+<li><a href="https://gist.github.com/asermax/4fb2be4f6f1fc0d6be1e3966b6e2bb91">Harness comparison gist</a></li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../07-appendix/environment-idea.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../07-appendix/improvements.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../07-appendix/environment-idea.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../07-appendix/improvements.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../mermaid-init-4b26e90f.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct PoolState {
     pub members: Vec<Member>,
 }
@@ -17,6 +17,8 @@ pub struct Member {
     pub node_port: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<IssueNumber>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
     #[serde(default, skip_serializing_if = "nudge_default")]
     pub nudge_create_pr: bool,
     #[serde(default, skip_serializing_if = "nudge_default")]
@@ -29,26 +31,14 @@ pub struct Member {
     pub last_health_tick: u64,
     #[serde(default, skip_serializing_if = "zero")]
     pub reconciler_changes: u64,
-
-    // ── chaos gate ──
-    /// Verdict of the last chaos run. Persisted so a pool-manager restart mid-card doesn't
-    /// silently re-open the gate on work that had already failed it.
     #[serde(default, skip_serializing_if = "ChaosStatus::is_not_run")]
     pub chaos_status: ChaosStatus,
-    /// How many times the suite has run for this card. Capped (see `MAX_CHAOS_RUNS`) so a
-    /// model that cannot fix the failure escalates to a human instead of looping forever.
     #[serde(default, skip_serializing_if = "zero")]
     pub chaos_runs: u64,
-
-    // ── poll watermarks (no Forgejo webhook is registered; the reconciler polls) ──
-    /// PR number already announced for this member's issue, so a poll doesn't re-announce it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seen_pr: Option<u64>,
-    /// Highest review id already turned into an event.
     #[serde(default, skip_serializing_if = "zero")]
     pub last_review_seen: u64,
-    /// Head SHA of the open PR. A change means someone pushed — that's a synchronize, and it
-    /// invalidates a chaos pass.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pr_head_sha: Option<String>,
 }
@@ -62,8 +52,6 @@ fn zero(n: &u64) -> bool {
 }
 
 impl Member {
-    /// A fresh, unclaimed pool member. Both the reconciler and the pool_refiller create
-    /// members; a constructor keeps them from drifting apart every time a field is added.
     pub fn new(index: u32, node_port: u32) -> Self {
         Self {
             index,
@@ -71,6 +59,7 @@ impl Member {
             status: MemberStatus::Provisioning,
             node_port,
             issue: None,
+            repo: None,
             nudge_create_pr: false,
             nudge_changes_requested: false,
             nudge_merge: false,
@@ -85,9 +74,8 @@ impl Member {
         }
     }
 
-    /// Reset everything card-specific. Called when a member is reserved for a new issue so no
-    /// nudge flag, watermark or chaos verdict leaks from the previous card.
-    pub fn reset_for_issue(&mut self, issue: IssueNumber) {
+    pub fn reset_for_issue(&mut self, repo: &str, issue: IssueNumber) {
+        self.repo = Some(repo.to_string());
         self.issue = Some(issue);
         self.nudge_create_pr = false;
         self.nudge_changes_requested = false;
@@ -102,8 +90,6 @@ impl Member {
     }
 }
 
-/// How many times one card may run the chaos suite before a human is asked to look.
-/// A weak model that cannot work out the fix must escalate, not spin.
 pub const MAX_CHAOS_RUNS: u64 = 5;
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -180,11 +166,11 @@ impl PoolState {
         self.members.iter_mut().find(|m| m.name == name)
     }
 
-    pub fn find_by_issue(&self, issue: IssueNumber) -> Option<&Member> {
+    pub fn find_by_issue(&self, repo: &str, issue: IssueNumber) -> Option<&Member> {
         self.members
             .iter()
             .filter(|m| m.status == MemberStatus::Claimed || m.status == MemberStatus::Claiming)
-            .find(|m| m.issue == Some(issue))
+            .find(|m| m.repo.as_deref() == Some(repo) && m.issue == Some(issue))
     }
 
     pub fn next_index(&self, pool_base: u32) -> u32 {
@@ -198,10 +184,4 @@ impl PoolState {
     }
 }
 
-impl Default for PoolState {
-    fn default() -> Self {
-        Self {
-            members: Vec::new(),
-        }
-    }
-}
+

@@ -11,9 +11,10 @@ mimir:
 otelCollector:
   image: otel/opentelemetry-collector-contrib:0.157.0
   # Published on the host through the k3d NodePort range so DevContainers can reach the
-  # collector at host.docker.internal:<nodePort>.
-  grpcNodePort: 30417
-  httpNodePort: 30418
+  # collector at host.docker.internal:<nodePort>. Ports must be inside the k3d loadbalancer
+  # range (30000-30050) to be accessible from the host.
+  grpcNodePort: 30048
+  httpNodePort: 30049
 
 grafana:
   # Host-routed through Traefik on :80. Shared services use *.platform.localhost.

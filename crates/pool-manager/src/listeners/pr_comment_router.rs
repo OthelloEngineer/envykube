@@ -27,13 +27,26 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
                 comment_id,
                 user,
                 body,
+                ..
             } => (pr_number, comment_id, user, body),
             Event::Shutdown => break,
             _ => continue,
         };
 
         let forgejo = Forgejo::new(&cfg);
-        let issue_num = find_issue_for_pr(&forgejo, pr_number).await;
+
+        // Find the repo from a member that has seen this PR.
+        let repo = {
+            let st = state.read().await;
+            st.members
+                .iter()
+                .find(|m| m.seen_pr == Some(pr_number.0))
+                .and_then(|m| m.repo.as_deref())
+                .map(|r| r.to_string())
+                .unwrap_or_else(|| cfg.repo.as_deref().unwrap_or("unknown").to_string())
+        };
+
+        let issue_num = find_issue_for_pr(&forgejo, &repo, pr_number).await;
 
         let Some(issue_num) = issue_num else {
             warn!(pr = pr_number.0, "could not determine which issue PR belongs to, ignoring comment");
@@ -42,7 +55,11 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
 
         let member = {
             let st = state.read().await;
-            st.find_by_issue(issue_num).map(|m| (m.name.clone(), m.index))
+            st.members
+                .iter()
+                .filter(|m| m.status == crate::state::MemberStatus::Claimed || m.status == crate::state::MemberStatus::Claiming)
+                .find(|m| m.issue == Some(issue_num))
+                .map(|m| (m.name.clone(), m.index))
         };
 
         let Some((name, index)) = member else {
@@ -69,8 +86,8 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
 
 /// Given a PR number, find which issue it references by searching PR title/body
 /// for issue references like "#14" or "Closes #14".
-async fn find_issue_for_pr(forgejo: &Forgejo, pr_number: crate::event::PrNumber) -> Option<crate::event::IssueNumber> {
-    let prs = forgejo.get_pull_requests("open").await.ok()?;
+async fn find_issue_for_pr(forgejo: &Forgejo, repo: &str, pr_number: crate::event::PrNumber) -> Option<crate::event::IssueNumber> {
+    let prs = forgejo.get_pull_requests(repo, "open").await.ok()?;
     let pr = prs.into_iter().find(|p| p.number == pr_number.0)?;
     let text = format!("{} {}", pr.title, pr.body.as_deref().unwrap_or(""));
     super::extract_issue_ref(&text)

@@ -1,13 +1,17 @@
 {
-  "minAvailable": 3,
+  "minAvailable": 1,
   "poolBase": 20,
-  "repo": "adminadmin/board-integration-test",
+  "managedTopic": "envykube-managed",
+  "repos": [
+    "adminadmin/board-integration-test",
+    "adminadmin/website-test"
+  ],
   "repoUrl": "http://forgejo.localhost:3000/adminadmin/board-integration-test.git",
   "forgejoApi": "http://forgejo.localhost:3000/api/v1",
   "pollInterval": 10,
   "stateDir": "~/.local/share/agent-pool",
   "webhookPort": 30990,
-  "otlpEndpoint": "http://localhost:30418",
+  "otlpEndpoint": "http://localhost:30049",
   "labels": {
     "ready": "ready",
     "inProgress": "in-progress",

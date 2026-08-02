@@ -21,23 +21,27 @@ pub async fn run(bus: Bus, mut events: EventRx, state: SharedState, cfg: Arc<Con
         };
 
         let number = match event {
-            Event::IssueClosed { number } => number,
+            Event::IssueClosed { number, .. } => number,
             Event::Shutdown => break,
             _ => continue,
         };
 
         let member = {
             let st = state.read().await;
-            st.find_by_issue(number).map(|m| (m.name.clone(), m.index))
+            st.members
+                .iter()
+                .filter(|m| m.status == crate::state::MemberStatus::Claimed || m.status == crate::state::MemberStatus::Claiming)
+                .find(|m| m.issue == Some(number))
+                .map(|m| (m.name.clone(), m.index, m.repo.clone().unwrap_or_else(|| "unknown".to_string())))
         };
 
-        let Some((name, _index)) = member else {
+        let Some((name, _index, repo)) = member else {
             continue;
         };
 
         info!(name, "issue #{number} closed — destroying member");
         let _ = forgejo
-            .post_issue_comment(number.0, &format!("Issue #{number} closed. Tearing down {name}."))
+            .post_issue_comment(&repo, number.0, &format!("Issue #{number} closed. Tearing down {name}."))
             .await;
         vcluster::destroy_member(&name).await;
         forgejo.delete_agent_user(&name).await;

@@ -5,26 +5,38 @@ use serde::Deserialize;
 use std::os::unix::fs::PermissionsExt;
 use tracing::{error, info, warn};
 
-/// Forgejo REST API client.
+/// Forgejo REST API client. Repo-agnostic — every API method takes `repo: &str`.
 pub struct Forgejo {
     client: Client,
     api: String,
-    repo: String,
     auth64: String,
+    /// Separate identity for user-visible automated comments (labels, issue comments,
+    /// PR reviews). Uses the envykube platform account so the conversation shows
+    /// developer · envykube · pool-NN instead of developer · adminadmin · pool-NN.
+    platform_auth64: String,
 }
 
 impl Forgejo {
     pub fn new(cfg: &Config) -> Self {
+        let user = std::env::var("FORGEJO_PLATFORM_USER")
+            .unwrap_or_else(|_| "envykube".into());
+        let pass = std::env::var("FORGEJO_PLATFORM_PASSWORD")
+            .unwrap_or_else(|_| "envykube-platform-pass".into());
         Self {
             client: Client::new(),
             api: cfg.forgejo_api.clone(),
-            repo: cfg.repo.clone(),
             auth64: cfg.forgejo_auth64(),
+            platform_auth64: base64::engine::general_purpose::STANDARD
+                .encode(format!("{user}:{pass}")),
         }
     }
 
     fn auth_header(&self) -> String {
         format!("Basic {}", self.auth64)
+    }
+
+    fn platform_auth_header(&self) -> String {
+        format!("Basic {}", self.platform_auth64)
     }
 
     fn auth_header_for(&self, user: &str, pass: &str) -> String {
@@ -33,23 +45,90 @@ impl Forgejo {
         format!("Basic {b64}")
     }
 
-    // ── labels ──
+    // ── repo discovery ──
 
-    pub async fn load_labels(&self) -> Result<Vec<Label>, reqwest::Error> {
+    pub async fn list_managed_repos(&self, topic: &str) -> Result<Vec<String>, reqwest::Error> {
         let resp = self
             .client
-            .get(format!("{}/repos/{}/labels", self.api, self.repo))
+            .get(format!("{}/repos/search?uid=0", self.api))
+            .header("Authorization", self.auth_header())
+            .send()
+            .await?;
+        let body: serde_json::Value = resp.json().await?;
+        let mut repos = Vec::new();
+        if let Some(data) = body["data"].as_array() {
+            for repo in data {
+                let has_topic = repo["topics"]
+                    .as_array()
+                    .map(|ts| ts.iter().any(|t| t.as_str() == Some(topic)))
+                    .unwrap_or(false);
+                if has_topic {
+                    if let Some(name) = repo["full_name"].as_str() {
+                        repos.push(name.to_string());
+                    }
+                }
+            }
+        }
+        Ok(repos)
+    }
+
+    // ── webhooks ──
+
+    /// Ensure a Forgejo webhook exists on the repo pointing to the relay.
+    /// Idempotent — skips if a webhook with the same URL already exists.
+    pub async fn ensure_webhook(&self, repo: &str, webhook_url: &str) {
+        let Ok(existing) = self.list_webhooks(repo).await else {
+            error!(repo, "failed to list webhooks");
+            return;
+        };
+        if existing.iter().any(|h| h.url == webhook_url) {
+            return;
+        }
+        info!(repo, webhook_url, "registering webhook");
+        let _ = self
+            .client
+            .post(format!("{}/repos/{}/hooks", self.api, repo))
+            .header("Authorization", self.auth_header())
+            .json(&serde_json::json!({
+                "type": "forgejo",
+                "config": {
+                    "url": webhook_url,
+                    "content_type": "json",
+                },
+                "events": ["issue", "pull_request", "repository"],
+                "active": true,
+            }))
+            .send()
+            .await;
+    }
+
+    async fn list_webhooks(&self, repo: &str) -> Result<Vec<Webhook>, reqwest::Error> {
+        let resp = self
+            .client
+            .get(format!("{}/repos/{}/hooks", self.api, repo))
             .header("Authorization", self.auth_header())
             .send()
             .await?;
         resp.json().await
     }
 
-    pub async fn ensure_labels(&self, labels: &[(String, String)]) {
-        let existing = match self.load_labels().await {
+    // ── labels ──
+
+    pub async fn load_labels(&self, repo: &str) -> Result<Vec<Label>, reqwest::Error> {
+        let resp = self
+            .client
+            .get(format!("{}/repos/{}/labels", self.api, repo))
+            .header("Authorization", self.auth_header())
+            .send()
+            .await?;
+        resp.json().await
+    }
+
+    pub async fn ensure_labels(&self, repo: &str, labels: &[(String, String)]) {
+        let existing = match self.load_labels(repo).await {
             Ok(l) => l,
             Err(e) => {
-                error!(error = %e, "failed to load labels");
+                error!(repo, error = %e, "failed to load labels");
                 return;
             }
         };
@@ -58,10 +137,10 @@ impl Forgejo {
 
         for (name, desc) in labels {
             if !existing_names.contains(name) {
-                info!(name, "creating label");
+                info!(repo, name, "creating label");
                 let _ = self
                     .client
-                    .post(format!("{}/repos/{}/labels", self.api, self.repo))
+                    .post(format!("{}/repos/{}/labels", self.api, repo))
                     .header("Authorization", self.auth_header())
                     .json(&serde_json::json!({
                         "name": name,
@@ -74,17 +153,21 @@ impl Forgejo {
         }
     }
 
-    pub async fn get_label_ids(&self) -> Result<std::collections::HashMap<String, u64>, reqwest::Error> {
-        let labels = self.load_labels().await?;
+    pub async fn get_label_ids(
+        &self,
+        repo: &str,
+    ) -> Result<std::collections::HashMap<String, u64>, reqwest::Error> {
+        let labels = self.load_labels(repo).await?;
         Ok(labels.into_iter().map(|l| (l.name, l.id)).collect())
     }
 
     pub async fn set_issue_labels(
         &self,
+        repo: &str,
         issue_number: u64,
         label_names: &[String],
     ) -> Result<(), reqwest::Error> {
-        let label_map = self.get_label_ids().await.unwrap_or_default();
+        let label_map = self.get_label_ids(repo).await.unwrap_or_default();
         let ids: Vec<u64> = label_names
             .iter()
             .filter_map(|n| label_map.get(n).copied())
@@ -95,25 +178,22 @@ impl Forgejo {
         self.client
             .put(format!(
                 "{}/repos/{}/issues/{}/labels",
-                self.api, self.repo, issue_number
+                self.api, repo, issue_number
             ))
-            .header("Authorization", self.auth_header())
+            .header("Authorization", self.platform_auth_header())
             .json(&serde_json::json!({"labels": ids}))
             .send()
             .await?;
         Ok(())
     }
 
-    /// Add labels without disturbing the ones already on the issue.
-    ///
-    /// `set_issue_labels` REPLACES the whole set, which would drop `in-progress` every time
-    /// the chaos gate recorded a verdict. The gate needs add/remove, not replace.
     pub async fn add_issue_labels(
         &self,
+        repo: &str,
         issue_number: u64,
         label_names: &[String],
     ) -> Result<(), reqwest::Error> {
-        let label_map = self.get_label_ids().await.unwrap_or_default();
+        let label_map = self.get_label_ids(repo).await.unwrap_or_default();
         let ids: Vec<u64> = label_names
             .iter()
             .filter_map(|n| label_map.get(n).copied())
@@ -124,17 +204,17 @@ impl Forgejo {
         self.client
             .post(format!(
                 "{}/repos/{}/issues/{}/labels",
-                self.api, self.repo, issue_number
+                self.api, repo, issue_number
             ))
-            .header("Authorization", self.auth_header())
+            .header("Authorization", self.platform_auth_header())
             .json(&serde_json::json!({"labels": ids}))
             .send()
             .await?;
         Ok(())
     }
 
-    pub async fn remove_issue_label(&self, issue_number: u64, label_name: &str) {
-        let label_map = self.get_label_ids().await.unwrap_or_default();
+    pub async fn remove_issue_label(&self, repo: &str, issue_number: u64, label_name: &str) {
+        let label_map = self.get_label_ids(repo).await.unwrap_or_default();
         let Some(id) = label_map.get(label_name).copied() else {
             return;
         };
@@ -142,16 +222,15 @@ impl Forgejo {
             .client
             .delete(format!(
                 "{}/repos/{}/issues/{}/labels/{}",
-                self.api, self.repo, issue_number, id
+                self.api, repo, issue_number, id
             ))
-            .header("Authorization", self.auth_header())
+            .header("Authorization", self.platform_auth_header())
             .send()
             .await;
     }
 
-    /// True when the issue currently carries `label`. The chaos gate's read side.
-    pub async fn issue_has_label(&self, issue_number: u64, label: &str) -> bool {
-        match self.get_issue(issue_number).await {
+    pub async fn issue_has_label(&self, repo: &str, issue_number: u64, label: &str) -> bool {
+        match self.get_issue(repo, issue_number).await {
             Ok(Some(issue)) => issue.labels.iter().any(|l| l.name == label),
             _ => false,
         }
@@ -159,13 +238,14 @@ impl Forgejo {
 
     // ── issues ──
 
-    pub async fn get_issue(&self, issue_number: u64) -> Result<Option<Issue>, reqwest::Error> {
+    pub async fn get_issue(
+        &self,
+        repo: &str,
+        issue_number: u64,
+    ) -> Result<Option<Issue>, reqwest::Error> {
         let resp = self
             .client
-            .get(format!(
-                "{}/repos/{}/issues/{}",
-                self.api, self.repo, issue_number
-            ))
+            .get(format!("{}/repos/{}/issues/{}", self.api, repo, issue_number))
             .header("Authorization", self.auth_header())
             .send()
             .await?;
@@ -177,13 +257,11 @@ impl Forgejo {
 
     pub async fn get_issues(
         &self,
+        repo: &str,
         state: &str,
         labels: Option<&str>,
     ) -> Result<Vec<Issue>, reqwest::Error> {
-        let mut url = format!(
-            "{}/repos/{}/issues?state={state}",
-            self.api, self.repo
-        );
+        let mut url = format!("{}/repos/{}/issues?state={state}", self.api, repo);
         if let Some(l) = labels {
             url.push_str(&format!("&labels={l}"));
         }
@@ -200,13 +278,14 @@ impl Forgejo {
 
     pub async fn get_pull_requests(
         &self,
+        repo: &str,
         state: &str,
     ) -> Result<Vec<PullRequest>, reqwest::Error> {
         let resp = self
             .client
             .get(format!(
                 "{}/repos/{}/pulls?state={state}&sort=desc",
-                self.api, self.repo
+                self.api, repo
             ))
             .header("Authorization", self.auth_header())
             .send()
@@ -216,13 +295,14 @@ impl Forgejo {
 
     pub async fn get_reviews(
         &self,
+        repo: &str,
         pr_number: u64,
     ) -> Result<Vec<Review>, reqwest::Error> {
         let resp = self
             .client
             .get(format!(
                 "{}/repos/{}/pulls/{}/reviews",
-                self.api, self.repo, pr_number
+                self.api, repo, pr_number
             ))
             .header("Authorization", self.auth_header())
             .send()
@@ -230,13 +310,9 @@ impl Forgejo {
         resp.json().await
     }
 
-    /// Post a review on a PR as the operator.
-    ///
-    /// `REQUEST_CHANGES` here is the chaos gate's hard edge: combined with Forgejo branch
-    /// protection ("block merge on rejected reviews") it is the one layer the agent cannot
-    /// route around, because the agent merges with its own credentials via the API.
     pub async fn post_review(
         &self,
+        repo: &str,
         pr_number: u64,
         state: &str,
         body: &str,
@@ -244,9 +320,9 @@ impl Forgejo {
         self.client
             .post(format!(
                 "{}/repos/{}/pulls/{}/reviews",
-                self.api, self.repo, pr_number
+                self.api, repo, pr_number
             ))
-            .header("Authorization", self.auth_header())
+            .header("Authorization", self.platform_auth_header())
             .json(&serde_json::json!({"event": state, "body": body}))
             .send()
             .await?
@@ -258,13 +334,14 @@ impl Forgejo {
 
     pub async fn get_issue_comments(
         &self,
+        repo: &str,
         issue_number: u64,
     ) -> Result<Vec<Comment>, reqwest::Error> {
         let resp = self
             .client
             .get(format!(
                 "{}/repos/{}/issues/{}/comments",
-                self.api, self.repo, issue_number
+                self.api, repo, issue_number
             ))
             .header("Authorization", self.auth_header())
             .send()
@@ -274,15 +351,16 @@ impl Forgejo {
 
     pub async fn post_issue_comment(
         &self,
+        repo: &str,
         issue_number: u64,
         body: &str,
     ) -> Result<(), reqwest::Error> {
         self.client
             .post(format!(
                 "{}/repos/{}/issues/{}/comments",
-                self.api, self.repo, issue_number
+                self.api, repo, issue_number
             ))
-            .header("Authorization", self.auth_header())
+            .header("Authorization", self.platform_auth_header())
             .json(&serde_json::json!({"body": body}))
             .send()
             .await?
@@ -290,9 +368,9 @@ impl Forgejo {
         Ok(())
     }
 
-    /// Post a comment as a specific agent identity (not the admin).
     pub async fn post_comment_as_agent(
         &self,
+        repo: &str,
         agent_name: &str,
         index: u32,
         issue_number: u64,
@@ -303,7 +381,7 @@ impl Forgejo {
         self.client
             .post(format!(
                 "{}/repos/{}/issues/{}/comments",
-                self.api, self.repo, issue_number
+                self.api, repo, issue_number
             ))
             .header("Authorization", &auth)
             .json(&serde_json::json!({"body": body}))
@@ -315,13 +393,16 @@ impl Forgejo {
 
     // ── agent identity management ──
 
-    pub async fn create_agent_user(&self, index: u32) -> Option<(String, String)> {
+    pub async fn create_agent_user(
+        &self,
+        repo: &str,
+        index: u32,
+    ) -> Option<(String, String)> {
         let name = format!("pool-{index}");
         let pass = format!("pool-agent-{index}-pass");
 
         info!(name, "creating Forgejo user");
 
-        // Delete stale user first (idempotent)
         let _ = self
             .client
             .delete(format!("{}/admin/users/{name}", self.api))
@@ -352,16 +433,14 @@ impl Forgejo {
             }
         }
 
-        // Grant write access to repo
         let _ = self
             .client
-            .put(format!("{}/repos/{}/collaborators/{name}", self.api, self.repo))
+            .put(format!("{}/repos/{}/collaborators/{name}", self.api, repo))
             .header("Authorization", self.auth_header())
             .json(&serde_json::json!({"permission": "write"}))
             .send()
             .await;
 
-        // Create access token
         let agent_auth = self.auth_header_for(&name, &pass);
         let _ = self
             .client
@@ -412,7 +491,6 @@ impl Forgejo {
             info!(name, "wrote creds to workspace");
         }
 
-        // Write .gitignore so the agent never commits dev-environment files.
         self.write_workspace_gitignore(workspace);
     }
 
@@ -444,6 +522,7 @@ pub struct Label {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
 pub struct Issue {
     pub number: u64,
     pub title: String,
@@ -455,6 +534,7 @@ pub struct Issue {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct PullRequest {
     pub number: u64,
     pub title: String,
@@ -466,17 +546,18 @@ pub struct PullRequest {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct BranchRef {
     #[serde(default)]
     pub label: Option<String>,
     #[serde(default)]
     pub r#ref: Option<String>,
-    /// Watched by the reconciler: a changed head SHA is a push, which invalidates a chaos pass.
     #[serde(default)]
     pub sha: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct Review {
     pub id: u64,
     #[serde(default)]
@@ -500,4 +581,12 @@ pub struct Comment {
 pub struct User {
     #[serde(default)]
     pub login: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Webhook {
+    #[serde(default)]
+    id: u64,
+    #[serde(default)]
+    url: String,
 }

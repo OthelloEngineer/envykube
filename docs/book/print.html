@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e0b2e691.js";
+            window.path_to_searchindex_js = "searchindex-b4eb35da.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-ba33dcd0.js"></script>
+        <script src="toc-fc407396.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -3420,6 +3420,364 @@ port: 80</li>
 <p>CRD Isolation: Each agent can install conflicting CRDs across different clusters simultaneously without cross-contamination.</p>
 <p>Least Privilege: The agent never touches the host OS, lacks host root access, and requires no permanent infrastructure.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="agent-harness-evaluation"><a class="header" href="#agent-harness-evaluation">Agent Harness Evaluation</a></h1>
+<p>Survey of coding-agent harnesses as alternatives to OpenCode, scored against this
+platform’s constraints. Written 2026-07-30.</p>
+<blockquote>
+<p><strong>Claim provenance.</strong> The “Current coupling” section is verified against this
+repository’s source. Everything about third-party harnesses comes from their upstream
+docs and secondary sources as of 2026-07-30 — treat it as a starting point for a spike,
+not as verified behaviour. Items needing confirmation are listed under
+<a href="#open-questions">Open questions</a>.</p>
+</blockquote>
+<h2 id="why-this-matters"><a class="header" href="#why-this-matters">Why this matters</a></h2>
+<p>The platform’s premise is that harness quality is the independent variable — a better
+harness lets a smaller model iterate usefully. That makes the harness a component we
+should be able to swap and measure, not a fixed dependency. Today it is a fixed
+dependency: <code>pool-manager</code> shells out to a specific binary with a specific argv.</p>
+<h2 id="current-coupling-surface"><a class="header" href="#current-coupling-surface">Current coupling surface</a></h2>
+<p>Verified against source:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Coupling</th><th>Location</th><th>Detail</th></tr>
+</thead>
+<tbody>
+<tr><td>Prompt delivery</td><td><code>crates/pool-manager/src/agent.rs:40</code></td><td>Shells out <code>opencode run --session &lt;sid&gt; &lt;text&gt; --print-logs</code> with <code>OPENCODE_SERVER_URL</code></td></tr>
+<tr><td>Why shell-out, not HTTP</td><td><code>crates/pool-manager/src/agent.rs:7</code></td><td>“The HTTP session API’s queue delivery mode does not trigger model execution”</td></tr>
+<tr><td>Port convention</td><td><code>crates/pool-manager/src/agent.rs:18</code></td><td><code>32000 + index</code></td></tr>
+<tr><td>Liveness probe</td><td><code>crates/pool-manager/src/agent.rs:119</code></td><td><code>curl -X POST /api/session</code>, expects HTTP 200</td></tr>
+<tr><td>Silent-failure mode</td><td><code>crates/pool-manager/src/vcluster.rs:95</code></td><td>Connection on the opencode port succeeds but the card “silently goes nowhere”</td></tr>
+<tr><td>In-pod server</td><td><code>.devcontainer/start-openchamber.sh</code></td><td><code>opencode serve --port 4096</code> plus <code>openchamber serve --port 3000</code></td></tr>
+<tr><td>Model + provider</td><td><code>opencode.jsonc</code></td><td>DeepSeek via <code>@ai-sdk/openai-compatible</code>, <code>enabled_providers</code> allowlist</td></tr>
+<tr><td>Permission gating</td><td><code>opencode.jsonc</code></td><td><code>permission.bash</code> glob deny-list for <code>port-forward</code>, <code>LoadBalancer</code>, <code>delete --all</code></td></tr>
+<tr><td>MCP servers</td><td><code>opencode.jsonc</code></td><td><code>mcp-grafana</code> and <code>kubectl-mcp-server</code></td></tr>
+<tr><td>Telemetry</td><td><code>opencode.jsonc</code></td><td><code>@devtheops/opencode-plugin-otel</code></td></tr>
+<tr><td>Per-agent UI</td><td><code>docs/single-pane-of-glass.md</code></td><td>OpenChamber, pointed at the OpenCode HTTP server</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two known pain points motivate the survey:</p>
+<ol>
+<li><strong>Prompt delivery is a workaround.</strong> The documented queue-delivery bug forces a
+per-prompt subprocess instead of using the HTTP API directly.</li>
+<li><strong>Model config is silently ignorable.</strong> <code>opencode serve</code> has been observed ignoring the
+mounted model config and running a rate-limited free model, with agents stalling
+silently rather than erroring.</li>
+</ol>
+<p>A third limitation is acknowledged in <code>opencode.jsonc</code> itself: bash-string matching cannot
+inspect applied YAML, so a LoadBalancer Service created via <code>kubectl apply -f svc.yaml</code>
+is not caught by the deny-list.</p>
+<h2 id="evaluation-criteria"><a class="header" href="#evaluation-criteria">Evaluation criteria</a></h2>
+<p>Derived from the platform’s actual constraints:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Criterion</th><th>Why it binds</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Remote API</strong></td><td>Agents run in pods. <code>pool-manager</code> has no shared filesystem with them.</td></tr>
+<tr><td><strong>Structured events</strong></td><td>Autonomous operation needs a reliable “agent is settled” signal, not process exit.</td></tr>
+<tr><td><strong>Mid-flight steering</strong></td><td>Forgejo issue/PR comments must reach an already-working session.</td></tr>
+<tr><td><strong>Provider-agnostic</strong></td><td>Digital sovereignty: OpenAI-compatible endpoints, vLLM, Ollama, llama.cpp.</td></tr>
+<tr><td><strong>Permission gating</strong></td><td>The kubectl deny-list is policy, not advice.</td></tr>
+<tr><td><strong>MCP or equivalent</strong></td><td>Two MCP servers in use today.</td></tr>
+<tr><td><strong>Token-efficient tools</strong></td><td>Small models degrade as the tool surface grows.</td></tr>
+<tr><td><strong>Traceability</strong></td><td>A human must be able to follow a long-running agent’s conversation that was <em>started by automation</em>. See <a href="#traceability-and-progress">Traceability and progress</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="comparison"><a class="header" href="#comparison">Comparison</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Harness</th><th>Lang / License</th><th>Remote API</th><th>Provider-agnostic</th><th>Permission gating</th><th>MCP</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Goose</strong></td><td>Rust / Apache-2.0</td><td><code>goosed</code> REST+SSE, 103 endpoints; <code>goose serve</code> → ACP over HTTP/WS planned</td><td>Yes, incl. Ollama/local</td><td>Via extensions</td><td>Native — stdio, builtin, streamable_http</td></tr>
+<tr><td><strong>Codex CLI</strong></td><td>Rust / Apache-2.0</td><td>App Server: bidirectional JSON-RPC 2.0 + WebSocket, <code>--remote</code>, <code>codex exec-server</code></td><td>Yes, <code>config.toml</code> <code>model_providers</code></td><td>Sandbox + approval policy</td><td>Yes</td></tr>
+<tr><td><strong>OpenHands</strong></td><td>Python / MIT</td><td>Agent Server REST API, multi-agent-per-host</td><td>Yes — vLLM, Ollama, any OAI-compatible</td><td>Sandboxed runtime</td><td>Yes</td></tr>
+<tr><td><strong>PI</strong></td><td>TS / MIT</td><td>RPC over stdio only — no HTTP</td><td>Yes, <code>registerProvider</code></td><td><code>tool_call</code> hook, DIY</td><td>No — community adapter</td></tr>
+<tr><td><strong>OpenCode</strong> (current)</td><td>TS / MIT</td><td><code>opencode serve</code>, OpenAPI</td><td>Yes</td><td>Declarative bash globs</td><td>Native</td></tr>
+<tr><td><strong>Continue</strong> (<code>cn</code>)</td><td>TS / Apache-2.0</td><td>Headless <code>-p</code>, weak server story</td><td>Yes, first-class Ollama</td><td>Declarative <code>permissions.yaml</code></td><td>Yes</td></tr>
+<tr><td><strong>Claude Agent SDK</strong></td><td>TS / Python</td><td><code>-p --output-format stream-json</code>, SDK</td><td><strong>No</strong> — Anthropic-bound</td><td>Best-in-class hooks</td><td>Native</td></tr>
+<tr><td><strong>AgentAPI</strong> (wrapper)</td><td>Go / MIT</td><td>Unified HTTP over 11 harnesses</td><td>Inherits</td><td>Inherits</td><td>Inherits</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="candidate-notes"><a class="header" href="#candidate-notes">Candidate notes</a></h2>
+<h3 id="goose--closest-drop-in"><a class="header" href="#goose--closest-drop-in">Goose — closest drop-in</a></h3>
+<p>Has what PI lacks: a real HTTP API with SSE, many concurrent sessions, and per-session
+extension enable/disable, which maps onto a pool where each agent needs a different MCP
+surface. The two existing MCP servers move over unchanged.</p>
+<p><strong>Recipes</strong> are YAML bundling instructions, required extensions, parameters and retry
+logic — close in shape to the <code>.chaos.yaml</code> plus AGENTS.md pattern, with the chaos-retry
+loop expressible declaratively.</p>
+<p>Risk: the 103-endpoint bespoke API is mid-consolidation into a single <code>goose serve</code>
+speaking ACP over HTTP/WebSocket. Building against today’s surface means building against
+something scheduled to change.</p>
+<h3 id="codex-cli--best-engineered-transport"><a class="header" href="#codex-cli--best-engineered-transport">Codex CLI — best-engineered transport</a></h3>
+<p>The App Server is a documented bidirectional JSON-RPC 2.0 protocol that OpenAI extracted
+so one agent core powers CLI, desktop, IDE and web — a real protocol with real consumers
+rather than a bolted-on automation mode. WebSocket transport, a <code>--remote</code> flag, and an
+experimental <code>codex exec-server</code> for headless plus remote. <code>codex exec --json</code> gives a
+JSONL event stream for the one-shot path.</p>
+<p>Sovereignty works via <code>config.toml</code> <code>model_providers</code> (<code>base_url</code>, <code>env_key</code>, <code>wire_api</code>).
+Documented caveat: custom OpenAI-compatible gateways outside Codex’s built-in OSS mode
+must be <em>behaviourally</em> compatible, and troubleshooting cost is higher. A hosted DeepSeek
+endpoint should be fine; a homegrown vLLM gateway is where this bites.</p>
+<h3 id="openhands--strongest-autonomous-and-forge-story"><a class="header" href="#openhands--strongest-autonomous-and-forge-story">OpenHands — strongest autonomous and forge story</a></h3>
+<p>Its Agent Server is a REST API explicitly for running multiple agents on a single machine
+— which is <code>pool-manager</code>’s job description. Headless <code>-t</code> / <code>--headless</code> / <code>--resume</code>.
+MIT, provider-agnostic including vLLM and Ollama.</p>
+<p>It already implements the comment-trigger pattern this platform hand-rolls: an
+<code>@openhands-agent</code> comment or a <code>fix-me</code> label fires the resolver.</p>
+<p>Two objections. Forgejo/Gitea support is an open request (issue #9354), not a feature —
+even self-hosted GitLab still has hardcoded <code>gitlab.com</code> references (issue #7055), so the
+forge layer stays ours. And it wants a sandbox container plus a headless browser per agent,
+which may be redundant given each agent already gets a vCluster.</p>
+<h3 id="pi--best-harness-to-reshape"><a class="header" href="#pi--best-harness-to-reshape">PI — best harness to reshape</a></h3>
+<p>Covered in full separately; summary of fit:</p>
+<ul>
+<li><code>steer</code> / <code>follow_up</code> are first-class RPC commands — exactly the semantics currently
+hand-rolled around the queue-delivery bug.</li>
+<li><code>agent_settled</code> is distinct from <code>agent_end</code> and means no retry, compaction or
+continuation is pending — the edge the state machine wants.</li>
+<li><code>--provider</code> / <code>--model</code> on argv cannot be silently ignored the way a config file in a
+search path can, which addresses the model-config blocker structurally.</li>
+<li>The <code>tool_call</code> hook receives mutable <code>event.input</code> and can <code>return { block: true, reason }</code>.
+That reimplements the deny-list <em>and</em> fixes the YAML-inspection gap, since a hook can open
+the referenced file. Note a native allow/deny policy-file feature is only an open request
+upstream (issue #4459).</li>
+</ul>
+<p>Cost: no HTTP server at all. RPC is strictly JSONL over stdin/stdout, so the transport is
+ours to build — see <a href="#kagent--prior-art-for-the-transport">the shim pattern</a>.</p>
+<h3 id="kagent--prior-art-for-the-transport"><a class="header" href="#kagent--prior-art-for-the-transport">kagent — prior art for the transport</a></h3>
+<p>Not a harness. A CNCF Sandbox, Kubernetes-native orchestrator <em>of</em> harnesses from Solo.io,
+which has independently arrived at this platform’s design: agents and tools as CRDs driven
+by kubectl, and an <code>AgentHarness</code> CRD whose entire job is provisioning and
+lifecycle-managing a long-running remote coding-agent sandbox.</p>
+<p>The load-bearing detail: because its substrate only exposes network ingress, kagent runs an
+in-sandbox <strong><code>acp-shim</code> that bridges the agent’s stdio ACP server to a WebSocket
+endpoint</strong>. That is precisely the missing piece for any stdio-only harness, PI included.
+Sessions are multiplexed as ACP sessions inside one long-lived actor.</p>
+<p>Caveats: supported backends are OpenClaw and Hermes, not OpenCode, PI or Goose; and it
+builds on Solo.io’s “Agent Substrate”, whose OSS-versus-commercial split needs checking.</p>
+<p>Transferable regardless of adoption: <strong>stdio ACP inside the pod, WebSocket out.</strong></p>
+<h3 id="continue--keeps-permissions-declarative"><a class="header" href="#continue--keeps-permissions-declarative">Continue — keeps permissions declarative</a></h3>
+<p>The permission model is close to a 1:1 match for the current OpenCode deny globs:
+<code>--exclude "Bash(npm install*)"</code>, <code>--allow "Write(**/*.ts)"</code>, persisted in
+<code>~/.continue/permissions.yaml</code>. Headless <code>cn -p</code>, first-class Ollama. Weaker remote API
+story, so it is the right answer only if declarative permission policy is the thing we most
+fear losing.</p>
+<h3 id="agentapi--a-hedge-not-a-foundation"><a class="header" href="#agentapi--a-hedge-not-a-foundation">AgentAPI — a hedge, not a foundation</a></h3>
+<p>Unifies eleven harnesses (Claude Code, Goose, Aider, Gemini, Amp, Codex, OpenCode, Cursor
+CLI, Copilot, AmazonQ, Auggie) behind four HTTP endpoints plus an SSE stream.</p>
+<p>But it works by running an in-memory terminal emulator, converting API calls to keystrokes
+and diffing screen output into messages. There is no structured mode, and its own docs warn
+that TUI changes leak into parsed output. For unattended autonomous runs that is a bad
+foundation, and it is a strict downgrade from the structured <code>opencode serve</code> API already
+in use. Only value: A/B-ing harnesses behind one interface during evaluation.</p>
+<h3 id="ruled-out"><a class="header" href="#ruled-out">Ruled out</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Harness</th><th>Reason</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Agent SDK</td><td>Anthropic-model-bound; conflicts with the sovereignty requirement. Note also the 2026-06-15 billing split moving programmatic use to a separate credit pool.</td></tr>
+<tr><td>Aider</td><td>Scriptable and local-model friendly, but no server or steering model.</td></tr>
+<tr><td>SWE-agent / mini-swe-agent</td><td>Batch and benchmark-oriented. Useful for <em>evaluating</em> harnesses against the thesis, not for long-lived pods.</td></tr>
+<tr><td>Amp, Cursor CLI, Copilot CLI</td><td>Proprietary or hosted-model; sovereignty conflict.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="traceability-and-progress"><a class="header" href="#traceability-and-progress">Traceability and progress</a></h2>
+<h3 id="the-problem"><a class="header" href="#the-problem">The problem</a></h3>
+<p>Sessions driven programmatically by <code>pool-manager</code> are <strong>not visible in OpenChamber’s web
+UI</strong>, so there is no way to follow the conversation of a long-running agent that was started
+from a Forgejo issue. This is a defect in OpenChamber, not something to design around here.</p>
+<p>The generalisable lesson is what to screen candidates on:</p>
+<blockquote>
+<p><strong>Is the UI a client of the same session store the automation drives?</strong></p>
+</blockquote>
+<p>Where the answer is no, the UI keeps a second, competing notion of what a session is — and
+any harness with that shape can reproduce this failure in a new costume.</p>
+<h3 id="scored-on-that-question"><a class="header" href="#scored-on-that-question">Scored on that question</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Tool</th><th>UI type</th><th>Shares sessions with API?</th><th>Live progress channel</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>AgentAPI</strong></td><td>Web, embedded in binary at <code>:3284/chat</code></td><td><strong>By construction</strong> — one TTY</td><td>SSE <code>/events</code>, <code>/status</code> → stable or running</td></tr>
+<tr><td><strong>OpenHands</strong></td><td>Web app</td><td>Yes — UI is a client of the Agent Server</td><td>WebSocket + configurable webhooks + OTEL</td></tr>
+<tr><td><strong>kagent</strong></td><td>Web dashboard, Kubernetes-native</td><td>Yes — by design</td><td>ACP sessions multiplexed in one actor</td></tr>
+<tr><td><strong>Goose</strong></td><td><strong>Desktop Electron app</strong>, not web</td><td>Yes — syncs across clients</td><td>REST+SSE via <code>goosed</code></td></tr>
+<tr><td><strong>Codex CLI</strong></td><td>Web surface is OpenAI cloud only</td><td>Yes across surfaces, but not self-hostable</td><td><code>codex exec --json</code> JSONL</td></tr>
+<tr><td><strong>PI</strong></td><td>None — TUI only</td><td>N/A, but strong raw material</td><td>RPC events plus <code>get_entries</code> cursor</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="openhands--the-purpose-built-answer"><a class="header" href="#openhands--the-purpose-built-answer">OpenHands — the purpose-built answer</a></h3>
+<p>The Agent Server is a REST plus WebSocket server offering full CRUD on conversations <em>and</em>
+events:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Surface</th><th>Detail</th></tr>
+</thead>
+<tbody>
+<tr><td>Conversations</td><td><code>POST /conversations</code>, <code>GET /conversations/{id}</code></td></tr>
+<tr><td>Events</td><td><code>GET /conversations/{id}/events</code>, <code>POST /conversations/{id}/events</code></td></tr>
+<tr><td>Streaming</td><td>WebSocket at <code>/conversations/{id}/events/socket</code></td></tr>
+<tr><td>Storage</td><td><code>workspace/conversations/{id}/</code> containing <code>metadata.json</code> and <code>events.jsonl</code></td></tr>
+<tr><td>Webhooks</td><td>Configurable HTTP method, retry logic, buffering, custom headers</td></tr>
+<tr><td>Auth</td><td>Optional session-based API key; <code>OH_SECRET_KEY</code> encrypts stored LLM keys</td></tr>
+<tr><td>Docs</td><td>OpenAPI at <code>/docs</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Two properties matter for this platform specifically:</p>
+<ul>
+<li><strong>Webhooks land in infrastructure we already run.</strong> <code>crates/pool-manager/src/relay.rs</code>
+already runs an axum listener on <code>cfg.webhook_port</code> with a <code>/webhook</code> route. Agent progress
+becomes another route rather than a new poller.</li>
+<li><strong>OTEL tracing is built in</strong>, so agent traces land in the existing LGTM stack next to
+everything else.</li>
+</ul>
+<p>The append-only event log is the single source of truth — replaying it reconstructs the whole
+conversation, which also gives session restore and debugging. The web app supports trajectory
+replay behind the <code>FEATURE_TRAJECTORY_REPLAY</code> flag.</p>
+<p><strong>Unverified.</strong> The agent-server docs do not explicitly state that an externally-created
+conversation can be opened and followed in the web UI. The architecture implies it, since the
+UI is a client of the same server, but this is an inference and is the first thing a spike
+must confirm — it is precisely the assumption that failed with OpenChamber.</p>
+<h3 id="agentapi--the-only-structural-guarantee"><a class="header" href="#agentapi--the-only-structural-guarantee">AgentAPI — the only structural guarantee</a></h3>
+<p>The web chat UI and the HTTP API are two views of the same in-memory terminal. There is one
+session because there is one TTY, so API and UI cannot diverge. That is exactly the property
+OpenChamber lacks, and AgentAPI wraps OpenCode, so the harness need not change.</p>
+<p>The catch: <strong>AgentAPI must become the driver, not merely the view.</strong> <code>POST /message</code> replaces
+the <code>opencode run</code> shell-out. It cannot run alongside the current path and share a session.</p>
+<p>This partially reverses the earlier verdict in <a href="#agentapi--a-hedge-not-a-foundation">AgentAPI — a hedge, not a foundation</a>.
+The TUI-parsing brittleness argument holds for <em>control</em>; for <em>traceability</em> the failure mode
+is cosmetic, since leaked TUI artifacts in a status view are ugly rather than corrupting. If
+it also drives prompts, the brittleness matters again. That is the trade.</p>
+<h3 id="others"><a class="header" href="#others">Others</a></h3>
+<ul>
+<li><strong>Goose</strong> syncs running sessions across clients, but the client is an Electron desktop app.
+The access model here is a browser hitting per-agent <code>*.{name}.localhost</code> Ingress, which a
+desktop app cannot serve. The community <code>goosecode-server</code> (VS Code server plus Goose in a
+container, session visible in all browser windows) is closer but third-party.</li>
+<li><strong>PI</strong> has no UI but the best primitives to build one: <code>export_html</code> as an RPC command,
+<code>--export</code> as a CLI flag, documented tree-structured JSONL sessions, and <code>get_entries</code> with
+a cursor <code>since</code> parameter explicitly designed for durable incremental polling across
+restarts. Export per turn, serve on the agent’s existing Ingress, link from the issue.</li>
+<li><strong>OpenCode itself</strong> ships more clients than OpenChamber. Verified locally on 1.18.9:
+<code>opencode web</code>, <code>opencode acp</code>, <code>opencode session</code>, <code>opencode export</code>. Relevant to the
+adapter design below — an OpenCode adapter can speak ACP like the others instead of being a
+special case.</li>
+</ul>
+<h3 id="recommended-shape-forgejo-is-the-view"><a class="header" href="#recommended-shape-forgejo-is-the-view">Recommended shape: Forgejo is the view</a></h3>
+<p>Traceability is being pursued through a chat UI, but the human interface is already Forgejo.
+OpenChamber’s session list is a second source of truth competing with <code>pool-manager</code>’s. The
+durable fix is to stop having two.</p>
+<p>Consume the harness event stream in <code>pool-manager</code>, maintain a single status comment on the
+issue — edited in place, not appended, so it does not spam the thread — and link to an
+exported HTML transcript on the agent’s existing Ingress.</p>
+<pre class="mermaid">flowchart LR
+    A[agent harness] --&gt;|event stream| P[pool-manager]
+    P --&gt;|edit status comment| F[Forgejo issue]
+    P --&gt;|export transcript| H[HTML on agent Ingress]
+    F --&gt;|link| H
+</pre>
+
+<p>This yields:</p>
+<ul>
+<li>progress where the human already looks, with no extra UI to keep alive</li>
+<li>state that survives pod restarts, because it lives in Forgejo rather than a UI’s memory</li>
+<li>one writer, so nothing can disagree with it</li>
+</ul>
+<p>Every candidate supports it: PI’s <code>message_update</code> / <code>tool_execution_*</code> / <code>agent_settled</code>,
+OpenHands’ event log and webhooks, Goose’s SSE, Codex’s JSONL. Building this makes the choice
+of UI much less load-bearing, which is the point.</p>
+<h2 id="recommendation"><a class="header" href="#recommendation">Recommendation</a></h2>
+<blockquote>
+<p><strong>Note.</strong> The sequencing below was written before the traceability analysis. Weighing
+traceability moves <strong>OpenHands</strong> to the front, since webhooks plus OTEL plus a web UI that
+is a client of the same server addresses the requirement directly. The trait-boundary
+argument is unchanged and is what makes the comparison runnable either way.</p>
+</blockquote>
+<p>Stop coupling <code>pool-manager</code> to a harness CLI. Replace the <code>Agent</code> impl with an
+ACP-shaped trait — <code>new_session</code>, <code>prompt</code>, <code>cancel</code>, plus a permission callback — and make
+each harness an adapter behind it. The comparison above then becomes an experiment the
+platform can actually run, which is what the platform is for.</p>
+<pre class="mermaid">flowchart LR
+    L[listeners] --&gt; T[AgentHarness trait]
+    T --&gt; A1[opencode adapter]
+    T --&gt; A2[goose adapter]
+    T --&gt; A3[pi adapter]
+    A1 --&gt; P1[HTTP - opencode serve]
+    A2 --&gt; P2[HTTP plus SSE - goosed]
+    A3 --&gt; P3[acp-shim WebSocket to stdio RPC]
+</pre>
+
+<p>Sequencing:</p>
+<ol>
+<li><strong>Keep OpenCode running.</strong> It is the control arm.</li>
+<li><strong>Add an OpenHands adapter first.</strong> It scores highest once traceability is weighted, and
+its webhook plus OTEL surfaces plug into <code>relay.rs</code> and the LGTM stack that already exist.
+First task in the spike is confirming the <a href="#openhands--the-purpose-built-answer">unverified web-UI assumption</a>
+— if an API-created conversation cannot be followed in the UI, the main reason to prefer it
+evaporates and Goose moves up.</li>
+<li><strong>Add PI behind the same trait second</strong>, using the acp-shim pattern. This is where the
+steering and reshapeability payoff is, and it is also the test of whether the boundary
+holds for a stdio-only harness.</li>
+</ol>
+<p>Goose remains the cheapest pure-transport validation — HTTP today, no shim, no MCP migration
+— and is the fallback if OpenHands’ runtime weight or its Forgejo gap proves disqualifying.</p>
+<p>On transport for stdio-only harnesses, <code>kubectl exec -i</code> is a viable substitute for the
+<code>32000 + index</code> host-port mapping and is arguably better: no exposed port, and it fails
+loudly rather than reproducing the silent black hole in <code>vcluster.rs:95</code>. A per-prompt
+<code>kubectl exec -- pi --session &lt;id&gt; -p "&lt;text&gt;"</code> is near 1:1 with today’s shell-out and more
+durable, since session state lives in on-disk JSONL. It does <em>not</em> support steering, which
+needs a long-lived attached process — hence the shim.</p>
+<h2 id="open-questions"><a class="header" href="#open-questions">Open questions</a></h2>
+<p>Confirm before committing:</p>
+<ul>
+<li>Has <code>goose serve</code> — the consolidated ACP-over-HTTP/WebSocket surface — actually shipped,
+or is it still only a roadmap item?</li>
+<li>Is ACP’s remote transport past “work in progress”? The spec site lists HTTP and WebSocket
+as under development.</li>
+<li>Is Solo.io’s “Agent Substrate” fully open source, or does kagent’s <code>AgentHarness</code> path
+imply a commercial dependency?</li>
+<li>Does <code>pi-mcp-adapter</code>’s single-proxy-tool approach (~200 tokens versus loading every tool
+definition upfront) actually hold up with <code>kubectl-mcp-server</code> and <code>mcp-grafana</code>?</li>
+<li><strong>Can an OpenHands conversation created via <code>POST /conversations</code> be opened and followed in
+the web UI?</strong> This is the load-bearing unverified claim behind the current recommendation.</li>
+<li>Does OpenHands’ webhook payload carry enough detail to drive a Forgejo status comment, or
+does it require a follow-up <code>GET /conversations/{id}/events</code> per notification?</li>
+<li>What replaces OpenChamber for per-agent UI under any non-OpenCode harness — or does the
+<a href="#recommended-shape-forgejo-is-the-view">Forgejo-as-view</a> approach remove the need?</li>
+</ul>
+<h2 id="sources"><a class="header" href="#sources">Sources</a></h2>
+<ul>
+<li><a href="https://github.com/aaif-goose/goose/discussions/7697">Goose client/server architecture</a></li>
+<li><a href="https://block.github.io/goose/docs/guides/recipes/recipe-reference/">Goose recipe reference</a></li>
+<li><a href="https://codex.danielvaughan.com/2026/04/15/codex-app-server-complete-guide/">Codex App Server guide</a></li>
+<li><a href="https://github.com/OpenHands/OpenHands">OpenHands</a> · <a href="https://github.com/OpenHands/OpenHands/issues/9354">Gitea/Forgejo support request</a></li>
+<li><a href="https://github.com/OpenHands/software-agent-sdk/tree/main/openhands-agent-server/openhands/agent_server">OpenHands Agent Server source</a> · <a href="https://docs.openhands.dev/sdk/guides/observability">observability and tracing</a> · <a href="https://deepwiki.com/All-Hands-AI/OpenHands/12.2-event-storage-and-replay">event storage and replay</a> · <a href="https://github.com/OpenHands/OpenHands/pull/6348">trajectory replay PR</a></li>
+<li><a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sessions.md">PI sessions</a></li>
+<li><a href="https://deepwiki.com/aaif-goose/goose/5-server-and-api-layer-%28goose-server%29">Goose server and API layer</a> · <a href="https://github.com/PlatOps-AI/goosecode-server">goosecode-server</a></li>
+<li><a href="https://coder.com/docs/ai-coder/tasks">Coder Tasks</a> — production use of the AgentAPI pattern</li>
+<li><a href="https://github.com/earendil-works/pi">PI repo</a> · <a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc.md">RPC mode</a> · <a href="https://github.com/earendil-works/pi/discussions/4444">ACP discussion</a></li>
+<li><a href="https://kagent.dev/docs/kagent/concepts/agent-harness">kagent AgentHarness</a> · <a href="https://github.com/kagent-dev/kagent">kagent repo</a></li>
+<li><a href="https://docs.continue.dev/cli/tool-permissions">Continue tool permissions</a></li>
+<li><a href="https://github.com/coder/agentapi">AgentAPI</a></li>
+<li><a href="https://agentclientprotocol.com/">Agent Client Protocol</a></li>
+<li><a href="https://gist.github.com/asermax/4fb2be4f6f1fc0d6be1e3966b6e2bb91">Harness comparison gist</a></li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="improvements--known-issues"><a class="header" href="#improvements--known-issues">Improvements &amp; Known Issues</a></h1>
 <p>Documented during end-to-end testing of the justfile recipes and platform setup.</p>
 <hr>
@@ -3623,6 +3981,17 @@ gate should not be reachable.</li>
 <li>This is an agent-side behaviour change (prompt engineering + listener support),
 not a platform infrastructure change.</li>
 </ul>
+<h3 id="improv-028-multi-repo-support-for-the-pool-manager"><a class="header" href="#improv-028-multi-repo-support-for-the-pool-manager">[IMPROV-028] Multi-repo support for the pool manager</a></h3>
+<p>The pool manager currently tracks a single repo (<code>repo</code> in <code>pool-config.json</code>).
+<code>ensure_labels()</code> only creates labels on that one repo, and the reconciler only polls
+that one repo for <code>ready</code>-labeled issues. Issues on other repos (like <code>website-test</code>)
+are invisible.</p>
+<p>The <code>repos</code> field in config replaces the singular <code>repo</code> / <code>repoUrl</code> keys with an
+array of repo descriptors. <code>ensure_labels()</code> iterates all configured repos.
+The reconciler polls all repos for ready-labeled issues. The <code>Member</code> state records
+which repo an issue belongs to, so <code>find_by_issue</code> matches on <code>(repo, issue_number)</code>.
+The Forgejo client becomes repo-agnostic — every API method accepts <code>repo: &amp;str</code>
+instead of baking it into the struct.</p>
 <hr>
 <h2 id="quick-fixes-applied-already-in-justfile"><a class="header" href="#quick-fixes-applied-already-in-justfile">Quick Fixes Applied (already in justfile)</a></h2>
 <div class="table-wrapper">

@@ -26,7 +26,7 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
         match event {
             Event::ReconciliationTick => {
                 local_tick += 1;
-                if local_tick % 3 != 0 {
+                if !local_tick.is_multiple_of(3) {
                     continue;
                 }
                 check_claimed(&agent, &state, &cfg, &state_path, local_tick).await;
@@ -49,11 +49,11 @@ async fn check_claimed(
         st.members
             .iter()
             .filter(|m| m.status == MemberStatus::Claimed)
-            .map(|m| (m.name.clone(), m.index, m.issue))
+            .map(|m| (m.name.clone(), m.index, m.issue, m.repo.clone().unwrap_or_else(|| "unknown".to_string())))
             .collect()
     };
 
-    for (name, index, issue_num) in claimed {
+    for (name, index, issue_num, repo) in claimed {
         update_tick(state, state_path, &name, local_tick).await;
         let alive = agent.is_alive(index).await;
         if alive {
@@ -62,7 +62,7 @@ async fn check_claimed(
 
         warn!(name, "agent not responding");
         let Some(issue_num) = issue_num else { continue };
-        maybe_nudge_create_pr(agent, state, cfg, state_path, &name, index, issue_num).await;
+        maybe_nudge_create_pr(agent, state, cfg, state_path, &name, index, issue_num, &repo).await;
     }
 }
 
@@ -74,6 +74,7 @@ async fn update_tick(state: &SharedState, state_path: &std::path::Path, name: &s
     let _ = st.save(state_path);
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn maybe_nudge_create_pr(
     agent: &Agent,
     state: &SharedState,
@@ -82,9 +83,10 @@ async fn maybe_nudge_create_pr(
     name: &str,
     index: u32,
     issue_num: IssueNumber,
+    repo: &str,
 ) {
     let forgejo = Forgejo::new(cfg);
-    if super::find_related_pr(&forgejo, issue_num).await.is_some() {
+    if super::find_related_pr(&forgejo, repo, issue_num).await.is_some() {
         return;
     }
 
@@ -92,10 +94,10 @@ async fn maybe_nudge_create_pr(
     // that PR the moment it opened, and the agent would be left ping-ponging between two
     // parts of its own harness. If the suite hasn't passed, ask for the suite instead.
     if !forgejo
-        .issue_has_label(issue_num.0, &cfg.labels.chaos_passed)
+        .issue_has_label(repo, issue_num.0, &cfg.labels.chaos_passed)
         .await
     {
-        nudge_run_chaos(agent, state, cfg, state_path, name, index, issue_num).await;
+        nudge_run_chaos(agent, state, cfg, state_path, name, index, issue_num, repo).await;
         return;
     }
 
@@ -118,7 +120,6 @@ async fn maybe_nudge_create_pr(
         let _ = st.save(state_path);
     }
 
-    let repo = &cfg.repo;
     let n = issue_num.0;
     let prompt = format!(
         "Create a PR for your work on issue #{n}:\n\
@@ -134,14 +135,16 @@ async fn maybe_nudge_create_pr(
 /// The stalled-agent nudge, chaos-gate edition: the next step is the suite, not a PR.
 /// Uses the same one-shot `nudge_create_pr` flag so a quiet agent is prodded once, not
 /// every health tick.
+#[allow(clippy::too_many_arguments)]
 async fn nudge_run_chaos(
     agent: &Agent,
     state: &SharedState,
-    cfg: &Config,
+    _cfg: &Config,
     state_path: &std::path::Path,
     name: &str,
     index: u32,
     issue_num: IssueNumber,
+    repo: &str,
 ) {
     let should_nudge = {
         let st = state.read().await;
@@ -160,7 +163,6 @@ async fn nudge_run_chaos(
         let _ = st.save(state_path);
     }
 
-    let repo = &cfg.repo;
     let n = issue_num.0;
     let prompt = format!(
         "Your work on issue #{n} has not passed the chaos suite yet, so do NOT open a PR.\n\

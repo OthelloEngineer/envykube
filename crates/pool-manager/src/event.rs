@@ -11,6 +11,11 @@ pub struct IssueNumber(pub u64);
 #[serde(transparent)]
 pub struct PrNumber(pub u64);
 
+/// Strongly-typed repository identifier (e.g. "owner/repo").
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct RepoName(pub String);
+
 impl std::fmt::Display for IssueNumber {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "#{}", self.0)
@@ -20,6 +25,12 @@ impl std::fmt::Display for IssueNumber {
 impl std::fmt::Display for PrNumber {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "#{}", self.0)
+    }
+}
+
+impl std::fmt::Display for RepoName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
     }
 }
 
@@ -35,61 +46,74 @@ impl From<u64> for PrNumber {
     }
 }
 
+impl From<String> for RepoName {
+    fn from(s: String) -> Self {
+        Self(s)
+    }
+}
+
+impl From<&str> for RepoName {
+    fn from(s: &str) -> Self {
+        Self(s.to_owned())
+    }
+}
+
 /// Events flow from the relay (Forgejo webhooks) and reconciler (periodic polls)
 /// to listeners that act on them.
-///
-/// Issue / PR ambiguity is prevented at the type level: `IssueNumber` and `PrNumber`
-/// are distinct newtypes — the compiler will reject passing one where the other is
-/// expected.
 #[derive(Clone, Debug)]
 pub enum Event {
     // ── Forgejo webhook / polling events ──
     IssueOpened {
+        repo: RepoName,
         number: IssueNumber,
         title: String,
     },
     IssueLabeled {
+        repo: RepoName,
         number: IssueNumber,
         label: String,
     },
     IssueUnlabeled {
+        repo: RepoName,
         number: IssueNumber,
         label: String,
     },
     IssueClosed {
+        repo: RepoName,
         number: IssueNumber,
     },
     IssueComment {
+        repo: RepoName,
         issue_number: IssueNumber,
         comment_id: u64,
         user: String,
         body: String,
     },
     PrComment {
+        repo: RepoName,
         pr_number: PrNumber,
         comment_id: u64,
         user: String,
         body: String,
     },
     PullRequestOpened {
+        repo: RepoName,
         pr_number: PrNumber,
         title: String,
         head_branch: String,
     },
     PullRequestReview {
+        repo: RepoName,
         pr_number: PrNumber,
         state: String,
         body: String,
     },
-    /// New commits were pushed to an open PR's head branch.
-    ///
-    /// The chaos gate depends on this: without it an agent could pass the suite on a stub,
-    /// push the real implementation, and merge work that was never tested. Any push clears
-    /// `chaos-passed`.
     PullRequestSynchronized {
+        repo: RepoName,
         pr_number: PrNumber,
     },
     PullRequestMerged {
+        repo: RepoName,
         pr_number: PrNumber,
     },
 
@@ -108,12 +132,14 @@ pub enum Event {
     MemberClaimed {
         name: String,
         index: u32,
+        repo: RepoName,
         issue: IssueNumber,
     },
 
     // ── Agent communication events ──
     AgentPromptSent {
         name: String,
+        repo: RepoName,
         issue: IssueNumber,
     },
 

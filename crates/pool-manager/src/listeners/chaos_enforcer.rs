@@ -37,37 +37,66 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
 
         let (pr_number, pushed) = match event {
             Event::PullRequestOpened { pr_number, .. } => (pr_number, false),
-            Event::PullRequestSynchronized { pr_number } => (pr_number, true),
+            Event::PullRequestSynchronized { pr_number, .. } => (pr_number, true),
             Event::Shutdown => break,
             _ => continue,
         };
 
         let forgejo = Forgejo::new(&cfg);
-        let Some(issue) = issue_for_pr(&forgejo, pr_number).await else {
-            continue;
+
+        // Find the repo for this PR by looking at the member that owns the related issue.
+        let (issue, repo) = match find_issue_and_repo_for_pr(&forgejo, &state, pr_number).await {
+            Some(r) => r,
+            None => continue,
         };
 
         if pushed {
-            invalidate(&forgejo, &cfg, &state, &state_path, issue).await;
+            invalidate(&forgejo, &cfg, &state, &state_path, &repo, issue).await;
         }
 
         if forgejo
-            .issue_has_label(issue.0, &cfg.labels.chaos_passed)
+            .issue_has_label(&repo, issue.0, &cfg.labels.chaos_passed)
             .await
         {
             info!(pr = pr_number.0, "chaos gate green — PR may proceed to review");
             continue;
         }
 
-        block(&forgejo, &agent, &state, pr_number, issue).await;
+        block(&forgejo, &agent, &state, pr_number, issue, &repo).await;
     }
 }
 
-async fn issue_for_pr(forgejo: &Forgejo, pr_number: PrNumber) -> Option<IssueNumber> {
-    let prs = forgejo.get_pull_requests("open").await.ok()?;
+/// Given a PR number, find the owning issue and its repo by searching members first,
+/// then falling back to searching PRs across repos.
+async fn find_issue_and_repo_for_pr(
+    forgejo: &Forgejo,
+    state: &SharedState,
+    pr_number: PrNumber,
+) -> Option<(IssueNumber, String)> {
+    // First check: is there a member whose seen_pr matches?
+    {
+        let st = state.read().await;
+        if let Some(m) = st.members.iter().find(|m| m.seen_pr == Some(pr_number.0)) {
+            return Some((m.issue?, m.repo.clone().unwrap_or_else(|| "unknown".to_string())));
+        }
+    }
+
+    // Fallback: search for the PR by title/body to find the issue reference.
+    let repo = {
+        let st = state.read().await;
+        st.members
+            .iter()
+            .filter(|m| m.status == crate::state::MemberStatus::Claimed || m.status == crate::state::MemberStatus::Claiming)
+            .find_map(|m| m.repo.as_deref())
+            .map(|r| r.to_string())
+    };
+    let repo = repo.as_deref().unwrap_or("unknown");
+
+    let prs = forgejo.get_pull_requests(repo, "open").await.ok()?;
     let pr = prs.iter().find(|p| p.number == pr_number.0)?;
     let text = format!("{} {}", pr.title, pr.body.as_deref().unwrap_or(""));
-    super::extract_issue_ref(&text)
+    let issue = super::extract_issue_ref(&text)?;
+    Some((issue, repo.to_string()))
 }
 
 /// A push means the tested tree is no longer the proposed tree.
@@ -76,20 +105,22 @@ async fn invalidate(
     cfg: &Config,
     state: &SharedState,
     state_path: &std::path::Path,
+    repo: &str,
     issue: IssueNumber,
 ) {
     if !forgejo
-        .issue_has_label(issue.0, &cfg.labels.chaos_passed)
+        .issue_has_label(repo, issue.0, &cfg.labels.chaos_passed)
         .await
     {
         return;
     }
     info!(issue = issue.0, "new commits pushed — clearing chaos-passed");
     forgejo
-        .remove_issue_label(issue.0, &cfg.labels.chaos_passed)
+        .remove_issue_label(repo, issue.0, &cfg.labels.chaos_passed)
         .await;
     let _ = forgejo
         .post_issue_comment(
+            repo,
             issue.0,
             "New commits were pushed, so the chaos pass no longer applies to this tree. \
              Comment `/chaos` to re-run the suite before this can go to review.",
@@ -98,7 +129,11 @@ async fn invalidate(
 
     let name = {
         let st = state.read().await;
-        st.find_by_issue(issue).map(|m| m.name.clone())
+        st.members
+            .iter()
+            .filter(|m| m.status == crate::state::MemberStatus::Claimed || m.status == crate::state::MemberStatus::Claiming)
+            .find(|m| m.issue == Some(issue))
+            .map(|m| m.name.clone())
     };
     if let Some(name) = name {
         let mut st = state.write().await;
@@ -115,6 +150,7 @@ async fn block(
     state: &SharedState,
     pr_number: PrNumber,
     issue: IssueNumber,
+    repo: &str,
 ) {
     warn!(pr = pr_number.0, issue = issue.0, "PR opened without a chaos pass — blocking");
 
@@ -127,7 +163,7 @@ async fn block(
         n = issue.0
     );
     if let Err(e) = forgejo
-        .post_review(pr_number.0, "REQUEST_CHANGES", &body)
+        .post_review(repo, pr_number.0, "REQUEST_CHANGES", &body)
         .await
     {
         warn!(error = %e, "could not post the blocking review");
@@ -135,7 +171,11 @@ async fn block(
 
     let member = {
         let st = state.read().await;
-        st.find_by_issue(issue).map(|m| (m.name.clone(), m.index))
+        st.members
+            .iter()
+            .filter(|m| m.status == crate::state::MemberStatus::Claimed || m.status == crate::state::MemberStatus::Claiming)
+            .find(|m| m.issue == Some(issue))
+            .map(|m| (m.name.clone(), m.index))
     };
     let Some((name, index)) = member else { return };
 

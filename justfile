@@ -7,6 +7,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # ── Config (override on the CLI, e.g. `just np_base=31000 provision foo 5`) ──
 cluster     := "agent-platform"
 context     := "k3d-agent-platform"
+registry_config := "registries.yaml"           # containerd mirrors — HTTP pulls from Forgejo's registry
 kubeconfigs := "$HOME/.local/share/agent-kubeconfigs"      # where per-agent static kubeconfigs land
 opencodes   := "$HOME/.local/share/agent-opencode"         # where per-agent opencode.json land
 obs_ns      := "observability"
@@ -15,6 +16,7 @@ obs_ns      := "observability"
 loki_version    := "7.1.0"
 tempo_version   := "1.24.4"
 grafana_version := "10.5.15"
+ksm_version     := "4.16.0"                      # kube-state-metrics for host cluster metrics
 np_base     := "30000"                        # agent API NodePort = np_base + index
 np_max      := "30050"                         # end of the pre-published range
 op_base     := "31000"                         # OpenChamber web UI port = op_base + index
@@ -40,6 +42,7 @@ bootstrap:
     k3d cluster create {{cluster}} \
       --servers 1 --agents 2 \
       --servers-memory 4g --agents-memory 12g \
+      --registry-config {{registry_config}} \
       --port "80:80@loadbalancer" \
       --port "443:443@loadbalancer" \
       --port "{{np_base}}-{{np_max}}:{{np_base}}-{{np_max}}@server:0"
@@ -55,6 +58,7 @@ bootstrap-cilium gwapi_version="v1.5.1":
     sudo mount bpffs -t bpf /sys/fs/bpf 2>/dev/null || true
     k3d cluster create {{cluster}} \
       --servers 1 --agents 2 \
+      --registry-config {{registry_config}} \
       --k3s-arg "--flannel-backend=none@server:*" \
       --k3s-arg "--disable-network-policy@server:*" \
       --port "80:80@loadbalancer" \
@@ -175,6 +179,13 @@ forgejo:
     helm --kube-context {{context}} upgrade --install platform charts/platform \
       --namespace platform --create-namespace \
       --set forgejo.ip="$fip"
+    # Node-side DNS: Forgejo's registry token realm is ROOT_URL (forgejo.localhost:3000),
+    # which containerd on the nodes must resolve to the container IP for registry auth.
+    # Patch /etc/hosts on every k3d node — survives node restarts, not node recreation;
+    # re-run `just forgejo` if the container IP changes.
+    for n in $(docker ps -q --filter "name=k3d-{{cluster}}"); do
+      docker exec "$n" sh -c "grep -q 'forgejo.localhost' /etc/hosts || echo '$fip forgejo.localhost' >> /etc/hosts"
+    done
     echo "Forgejo → {{forgejo_url}}   (git ssh: localhost:2222)"
     echo "  First visit: open {{forgejo_url}} to create the admin account"
 
@@ -196,6 +207,11 @@ observability:
     helm --kube-context {{context}} upgrade --install grafana grafana/grafana -n {{obs_ns}} \
       --version {{grafana_version}} --values values/grafana.yaml
 
+    echo "→ Installing kube-state-metrics (host cluster metrics)..."
+    helm --kube-context {{context}} upgrade --install ksm prometheus-community/kube-state-metrics \
+      -n kube-system --version {{ksm_version}} \
+      --set prometheusScrape=false
+
     # Everything this platform owns: Mimir (monolithic metrics store), the OTel Collector,
     # Grafana datasources, and the Grafana ingress. Inspect it without applying:
     #   helm template observability charts/observability -n {{obs_ns}}
@@ -210,7 +226,7 @@ observability:
 
     echo "Grafana → {{grafana_url}}  (admin pw: kubectl -n {{obs_ns}} get secret grafana -o jsonpath='{.data.admin-password}' | base64 -d)"
     echo "Metrics store (Mimir) → http://mimir.{{obs_ns}}.svc.cluster.local:8080/prometheus"
-    echo "OTel Collector → port 30417 (gRPC) on host — agents send telemetry to host.docker.internal:30417"
+    echo "OTel Collector → port 30048 (gRPC) on host — agents send telemetry to host.docker.internal:30048"
     echo ""
     echo "For automatic dashboard sync, run in a separate terminal:"
     echo "  just watch-dashboards"
@@ -553,8 +569,8 @@ workspace name index repo_url: (_check-name name) _check-roots
 
     # Generate per-agent opencode config (model overridable via AGENT_MODEL; provider + guardrails baked in)
     mkdir -p {{opencodes}}
-    agent_model="${AGENT_MODEL:-deepseek/deepseek-v4-pro}"
-    python3 -c 'import json; cfg={"$schema":"https://opencode.ai/config.json","model":"'"$agent_model"'","provider":{"deepseek":{"npm":"@ai-sdk/openai-compatible","name":"DeepSeek","options":{"baseURL":"https://api.deepseek.com","apiKey":"'"$DEEPSEEK_API_KEY"'"},"models":{"deepseek-v4-pro":{"name":"DeepSeek V4 Pro"}}}},"enabled_providers":["deepseek"],"permission":{"bash":{"kubectl port-forward *":"deny","kubectl expose *--type=LoadBalancer*":"deny","kubectl expose *--type LoadBalancer*":"deny","kubectl create service loadbalancer*":"deny","kubectl delete *--all*":"deny","kubectl delete svc kubernetes*":"deny","*":"allow"}},"plugin":[["@devtheops/opencode-plugin-otel",{"enabled":True,"endpoint":"http://host.docker.internal:30417","protocol":"grpc","resourceAttributes":"deployment.environment=agentic-k8s-platform"}]],"mcp":{"grafana":{"type":"local","command":["mcp-grafana"],"environment":{"GRAFANA_URL":"http://grafana.platform.localhost","GRAFANA_SERVICE_ACCOUNT_TOKEN":"'"$GRAFANA_SERVICE_ACCOUNT_TOKEN"'"}},"k8s":{"type":"local","command":["kubectl-mcp-server"],"environment":{"KUBECONFIG":"/home/agent/.kube/config"}}},"references":{"workspace":{"path":"/workspace","description":"Agent workspace"}}}; open("'"$oc"'","w").write(json.dumps(cfg,indent=2)+"\n")'
+    agent_model="${AGENT_MODEL:-deepseek/deepseek-v4-flash}"
+    python3 -c 'import json; cfg={"$schema":"https://opencode.ai/config.json","model":"'"$agent_model"'","provider":{"deepseek":{"npm":"@ai-sdk/openai-compatible","name":"DeepSeek","options":{"baseURL":"https://api.deepseek.com","apiKey":"'"$DEEPSEEK_API_KEY"'"},"models":{"deepseek-v4-flash":{"name":"DeepSeek V4 Flash"}}}},"enabled_providers":["deepseek"],"permission":{"bash":{"kubectl port-forward *":"deny","kubectl expose *--type=LoadBalancer*":"deny","kubectl expose *--type LoadBalancer*":"deny","kubectl create service loadbalancer*":"deny","kubectl delete *--all*":"deny","kubectl delete svc kubernetes*":"deny","*":"allow"}},"plugin":[["@devtheops/opencode-plugin-otel",{"enabled":True,"endpoint":"http://host.docker.internal:30048","protocol":"grpc","resourceAttributes":"deployment.environment=agentic-k8s-platform"}]],"mcp":{"grafana":{"type":"local","command":["mcp-grafana"],"environment":{"GRAFANA_URL":"http://grafana.platform.localhost","GRAFANA_SERVICE_ACCOUNT_TOKEN":"'"$GRAFANA_SERVICE_ACCOUNT_TOKEN"'"}},"k8s":{"type":"local","command":["kubectl-mcp-server"],"environment":{"KUBECONFIG":"/home/agent/.kube/config"}}},"references":{"workspace":{"path":"/workspace","description":"Agent workspace"}}}; open("'"$oc"'","w").write(json.dumps(cfg,indent=2)+"\n")'
 
     echo "→ Building DevContainer image..."
     devcontainer build --workspace-folder "$ws"

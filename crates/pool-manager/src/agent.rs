@@ -1,129 +1,115 @@
-use reqwest::Client;
-use tracing::{error, info, warn};
+use std::process::Command;
+use tracing::{error, info};
 
-/// OpenCode serve API client — creates sessions and sends prompts to agent instances.
-pub struct Agent {
-    client: Client,
-}
+/// Sends prompts by shelling out to `docker exec <container> opencode run --dir /workspace`.
+///
+/// The host's `opencode run` cannot set `--dir /workspace` (the directory only exists inside
+/// the container), and the HTTP session API queues prompts without triggering model execution.
+/// `docker exec` is the reliable path: it runs opencode inside the agent's container where
+/// `/workspace` is mounted, the credentials file exists, and git/kubectl are available.
+///
+/// When the agent runtime moves from Docker to Kubernetes, replace `docker exec` with
+/// `kubectl exec <pod> -n vc-<name> --`.
+pub struct Agent;
 
 impl Agent {
     pub fn new() -> Self {
-        Self {
-            client: Client::new(),
-        }
+        Self
     }
 
-    /// Port for the opencode serve instance of a given pool member.
     pub fn port(index: u32) -> u16 {
         (32000 + index) as u16
     }
 
-    /// Create a new session on the agent's opencode serve.
-    /// Returns the session ID on success.
-    pub async fn create_session(&self, index: u32) -> Option<String> {
+    fn container_by_port(index: u32) -> Option<String> {
         let port = Self::port(index);
-        let url = format!("http://localhost:{port}/api/session");
-
-        for attempt in 0..6 {
-            match self
-                .client
-                .post(&url)
-                .json(&serde_json::json!({}))
-                .send()
-                .await
-            {
-                Ok(resp) => {
-                    if let Ok(body) = resp.json::<serde_json::Value>().await {
-                        let session_id = body
-                            .get("data")
-                            .and_then(|d| d.get("id"))
-                            .or_else(|| body.get("id"))
-                            .and_then(|v| v.as_str())
-                            .map(String::from);
-                        if session_id.is_some() {
-                            return session_id;
-                        }
-                    }
-                }
-                Err(e) => {
-                    let wait = (attempt + 1) * 5;
-                    warn!(port, attempt, wait, "session not ready: {e}");
-                }
-            }
-            tokio::time::sleep(std::time::Duration::from_secs((attempt + 1) * 5)).await;
-        }
-
-        error!(port, "could not create session after 6 attempts");
-        None
+        let output = Command::new("docker")
+            .args(["ps", "-q", "--filter", &format!("publish={port}")])
+            .output()
+            .ok()?;
+        let id = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if id.is_empty() { None } else { Some(id) }
     }
 
-    /// Send a prompt to the agent's existing session.
     pub async fn send_prompt(
         &self,
         index: u32,
-        session_id: &str,
+        _session_id: &str,
         text: &str,
     ) -> bool {
-        let port = Self::port(index);
-        let url = format!("http://localhost:{port}/api/session/{session_id}/prompt");
+        let text = text.to_string();
+        tokio::task::spawn_blocking(move || {
+            let container = match Self::container_by_port(index) {
+                Some(c) => c,
+                None => {
+                    error!(index, "no container found for agent");
+                    return false;
+                }
+            };
 
-        match self
-            .client
-            .post(&url)
-            .json(&serde_json::json!({"prompt": {"text": text}}))
-            .timeout(std::time::Duration::from_secs(30))
-            .send()
-            .await
-        {
-            Ok(_) => {
-                info!(port, session_id, "prompt sent");
-                true
+            let escaped = text.replace('\'', "'\\''");
+
+            info!(index, container = %&container[..12.min(container.len())], "sending prompt via docker exec");
+            let output = Command::new("docker")
+                .args([
+                    "exec",
+                    &container,
+                    "opencode",
+                    "run",
+                    "--dir",
+                    "/workspace",
+                    &escaped,
+                    "--print-logs",
+                ])
+                .output();
+
+            match output {
+                Ok(out) => {
+                    let stdout = String::from_utf8_lossy(&out.stdout);
+                    let stderr = String::from_utf8_lossy(&out.stderr);
+                    if out.status.success() {
+                        info!(index, "prompt completed");
+                        if !stdout.is_empty() {
+                            let last = stdout.trim().lines().last().unwrap_or("");
+                            info!(index, output = %last, "agent response");
+                        }
+                        true
+                    } else {
+                        let combined = format!("{stdout}{stderr}");
+                        error!(index, %combined, "opencode run failed");
+                        false
+                    }
+                }
+                Err(e) => {
+                    error!(index, error = %e, "docker exec failed");
+                    false
+                }
             }
-            Err(e) => {
-                error!(port, session_id, error = %e, "failed to send prompt");
-                false
-            }
-        }
+        })
+        .await
+        .unwrap_or(false)
     }
 
-    /// Convenience: create session and send prompt in one call.
     pub async fn create_and_send(
         &self,
         index: u32,
         _name: &str,
         text: &str,
     ) -> bool {
-        let session_id = match self.create_session(index).await {
-            Some(id) => id,
-            None => return false,
-        };
-        self.send_prompt(index, &session_id, text).await
+        self.send_prompt(index, "cli", text).await
     }
 
-    /// Check if an agent instance is alive.
     pub async fn is_alive(&self, index: u32) -> bool {
         let port = Self::port(index);
-        let url = format!("http://localhost:{port}/api/session");
-        match self
-            .client
-            .post(&url)
-            .json(&serde_json::json!({}))
-            .timeout(std::time::Duration::from_secs(5))
-            .send()
-            .await
-        {
-            Ok(resp) => {
-                if let Ok(body) = resp.json::<serde_json::Value>().await {
-                    body.get("data")
-                        .and_then(|d| d.get("id"))
-                        .or_else(|| body.get("id"))
-                        .is_some()
-                } else {
-                    false
-                }
-            }
-            Err(_) => false,
-        }
+        tokio::task::spawn_blocking(move || {
+            Command::new("docker")
+                .args(["ps", "-q", "--filter", &format!("publish={port}")])
+                .output()
+                .map(|o| !String::from_utf8_lossy(&o.stdout).trim().is_empty())
+                .unwrap_or(false)
+        })
+        .await
+        .unwrap_or(false)
     }
 }
 

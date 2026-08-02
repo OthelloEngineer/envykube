@@ -26,6 +26,7 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
                 comment_id,
                 user,
                 body,
+                ..
             } => (issue_number, comment_id, user, body),
             Event::Shutdown => break,
             _ => continue,
@@ -33,10 +34,14 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
 
         let member = {
             let st = state.read().await;
-            st.find_by_issue(issue_number).map(|m| (m.name.clone(), m.index))
+            st.members
+                .iter()
+                .filter(|m| m.status == crate::state::MemberStatus::Claimed || m.status == crate::state::MemberStatus::Claiming)
+                .find(|m| m.issue == Some(issue_number))
+                .map(|m| (m.name.clone(), m.index, m.repo.clone().unwrap_or_else(|| "unknown".to_string())))
         };
 
-        let Some((name, index)) = member else {
+        let Some((name, index, repo)) = member else {
             continue;
         };
 
@@ -59,7 +64,7 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
         track_comment(&state, &state_path, &name, issue_number, comment_id).await;
 
         let forgejo = Forgejo::new(&cfg);
-        let pr_num = super::find_related_pr(&forgejo, issue_number).await;
+        let pr_num = super::find_related_pr(&forgejo, &repo, issue_number).await;
 
         let prompt = format!(
             "A new comment was posted on issue #{num} by {user}:\n\

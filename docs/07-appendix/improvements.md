@@ -241,6 +241,20 @@ encounters a decision it believes requires an ADR:
 - This is an agent-side behaviour change (prompt engineering + listener support),
   not a platform infrastructure change.
 
+### [IMPROV-028] Multi-repo support for the pool manager
+
+The pool manager currently tracks a single repo (`repo` in `pool-config.json`).
+`ensure_labels()` only creates labels on that one repo, and the reconciler only polls
+that one repo for `ready`-labeled issues. Issues on other repos (like `website-test`)
+are invisible.
+
+The `repos` field in config replaces the singular `repo` / `repoUrl` keys with an
+array of repo descriptors. `ensure_labels()` iterates all configured repos.
+The reconciler polls all repos for ready-labeled issues. The `Member` state records
+which repo an issue belongs to, so `find_by_issue` matches on `(repo, issue_number)`.
+The Forgejo client becomes repo-agnostic — every API method accepts `repo: &str`
+instead of baking it into the struct.
+
 ---
 
 ## Quick Fixes Applied (already in justfile)

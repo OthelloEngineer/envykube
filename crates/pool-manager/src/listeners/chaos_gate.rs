@@ -61,13 +61,18 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
 
         let member = {
             let st = state.read().await;
-            st.find_by_issue(issue_number)
-                .map(|m| (m.name.clone(), m.index, m.chaos_status, m.chaos_runs))
+            st.members
+                .iter()
+                .filter(|m| m.status == crate::state::MemberStatus::Claimed || m.status == crate::state::MemberStatus::Claiming)
+                .find(|m| m.issue == Some(issue_number))
+                .map(|m| (m.name.clone(), m.index, m.chaos_status, m.chaos_runs, m.repo.clone().unwrap_or_else(|| "unknown".to_string())))
         };
-        let Some((name, index, status, runs)) = member else {
+        let Some((name, index, status, runs, repo)) = member else {
             let forgejo = Forgejo::new(&cfg);
+            let fallback_repo = cfg.repo.as_deref().unwrap_or("unknown");
             let _ = forgejo
                 .post_issue_comment(
+                    fallback_repo,
                     issue_number.0,
                     "`/chaos` ignored — no agent is currently working this issue.",
                 )
@@ -81,23 +86,24 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
         }
 
         if runs >= MAX_CHAOS_RUNS {
-            escalate(&cfg, issue_number, runs).await;
+            escalate(&cfg, &repo, issue_number, runs).await;
             continue;
         }
 
         execute(
-            &agent, &cfg, &state, &state_path, &name, index, issue_number, scenarios,
+            &agent, &cfg, &state, &state_path, &name, index, &repo, issue_number, scenarios,
         )
         .await;
     }
 }
 
 /// A model that cannot work out the fix must hand back to a human rather than burn the pool.
-async fn escalate(cfg: &Config, issue: IssueNumber, runs: u64) {
+async fn escalate(cfg: &Config, repo: &str, issue: IssueNumber, runs: u64) {
     let forgejo = Forgejo::new(cfg);
     warn!(issue = issue.0, runs, "chaos run cap reached");
     let _ = forgejo
         .post_issue_comment(
+            repo,
             issue.0,
             &format!(
                 "## Chaos gate: stopped\n\nThe suite has run **{runs}** times on this issue \
@@ -118,6 +124,7 @@ async fn execute(
     state_path: &std::path::Path,
     name: &str,
     index: u32,
+    repo: &str,
     issue: IssueNumber,
     scenarios: Vec<String>,
 ) {
@@ -140,6 +147,7 @@ async fn execute(
     info!(name, %scope, "running chaos suite for issue #{n}", n = issue.0);
     let _ = forgejo
         .post_issue_comment(
+            repo,
             issue.0,
             &format!("Running the chaos suite against `{name}` ({scope}). This takes a few minutes."),
         )
@@ -188,11 +196,15 @@ async fn execute(
 
     // Posted as admin, never via post_comment_as_agent: the verdict must not be attributable
     // to — or forgeable by — the agent being judged.
-    let _ = forgejo.post_issue_comment(issue.0, &markdown).await;
+    let _ = forgejo.post_issue_comment(repo, issue.0, &markdown).await;
 
     match code {
         0 => {
-            set_verdict(&forgejo, cfg, issue, true).await;
+            set_verdict(&forgejo, cfg, repo, issue, true).await;
+            // Chaos passed — mark the issue as ready for human review
+            let _ = forgejo
+                .add_issue_labels(repo, issue.0, std::slice::from_ref(&cfg.labels.review))
+                .await;
             record(state, state_path, name, ChaosStatus::Passed).await;
             info!(name, "chaos suite PASSED for issue #{n}", n = issue.0);
             let prompt = format!(
@@ -204,12 +216,12 @@ async fn execute(
                    -d '{{\"title\":\"[#{n}] ...\",\"head\":\"issue-{n}\",\"base\":\"main\",\"body\":\"Closes #{n}\"}}'\n\n\
                  Then comment the PR number on the issue.\n\
                  Remember: pushing new commits after this pass invalidates it — the PR is what locks the pass in.",
-                repo = cfg.repo, n = issue.0
+                repo = repo, n = issue.0
             );
             agent.create_and_send(index, name, &prompt).await;
         }
         1 => {
-            set_verdict(&forgejo, cfg, issue, false).await;
+            set_verdict(&forgejo, cfg, repo, issue, false).await;
             record(state, state_path, name, ChaosStatus::Failed).await;
             info!(name, "chaos suite FAILED for issue #{n}", n = issue.0);
             let failures = summarise_failures(report.as_ref());
@@ -228,7 +240,7 @@ async fn execute(
                      -d '{{\"body\":\"/chaos\"}}'\n\n\
                  If two attempts change nothing, change the approach rather than the details. \
                  After 5 failed runs the gate stops and asks for a human.",
-                fj_url = "http://forgejo:3000", repo = cfg.repo, n = issue.0
+                fj_url = "http://forgejo:3000", repo = repo, n = issue.0
             );
             agent.create_and_send(index, name, &prompt).await;
         }
@@ -270,15 +282,15 @@ fn summarise_failures(report: Option<&serde_json::Value>) -> String {
     }
 }
 
-async fn set_verdict(forgejo: &Forgejo, cfg: &Config, issue: IssueNumber, passed: bool) {
+async fn set_verdict(forgejo: &Forgejo, cfg: &Config, repo: &str, issue: IssueNumber, passed: bool) {
     let (add, remove) = if passed {
         (&cfg.labels.chaos_passed, &cfg.labels.chaos_failed)
     } else {
         (&cfg.labels.chaos_failed, &cfg.labels.chaos_passed)
     };
-    forgejo.remove_issue_label(issue.0, remove).await;
+    forgejo.remove_issue_label(repo, issue.0, remove).await;
     // add, not set: set_issue_labels replaces the whole set and would drop `in-progress`.
-    let _ = forgejo.add_issue_labels(issue.0, &[add.clone()]).await;
+    let _ = forgejo.add_issue_labels(repo, issue.0, std::slice::from_ref(add)).await;
 }
 
 async fn record(

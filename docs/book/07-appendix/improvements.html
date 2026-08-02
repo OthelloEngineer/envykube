@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-e0b2e691.js";
+            window.path_to_searchindex_js = "../searchindex-b4eb35da.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-ba33dcd0.js"></script>
+        <script src="../toc-fc407396.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -377,6 +377,17 @@ gate should not be reachable.</li>
 <li>This is an agent-side behaviour change (prompt engineering + listener support),
 not a platform infrastructure change.</li>
 </ul>
+<h3 id="improv-028-multi-repo-support-for-the-pool-manager"><a class="header" href="#improv-028-multi-repo-support-for-the-pool-manager">[IMPROV-028] Multi-repo support for the pool manager</a></h3>
+<p>The pool manager currently tracks a single repo (<code>repo</code> in <code>pool-config.json</code>).
+<code>ensure_labels()</code> only creates labels on that one repo, and the reconciler only polls
+that one repo for <code>ready</code>-labeled issues. Issues on other repos (like <code>website-test</code>)
+are invisible.</p>
+<p>The <code>repos</code> field in config replaces the singular <code>repo</code> / <code>repoUrl</code> keys with an
+array of repo descriptors. <code>ensure_labels()</code> iterates all configured repos.
+The reconciler polls all repos for ready-labeled issues. The <code>Member</code> state records
+which repo an issue belongs to, so <code>find_by_issue</code> matches on <code>(repo, issue_number)</code>.
+The Forgejo client becomes repo-agnostic — every API method accepts <code>repo: &amp;str</code>
+instead of baking it into the struct.</p>
 <hr>
 <h2 id="quick-fixes-applied-already-in-justfile"><a class="header" href="#quick-fixes-applied-already-in-justfile">Quick Fixes Applied (already in justfile)</a></h2>
 <div class="table-wrapper">
@@ -452,7 +463,7 @@ not a platform infrastructure change.</li>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../07-appendix/environment-idea.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../07-appendix/harness-evaluation.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -466,7 +477,7 @@ not a platform infrastructure change.</li>
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../07-appendix/environment-idea.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../07-appendix/harness-evaluation.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

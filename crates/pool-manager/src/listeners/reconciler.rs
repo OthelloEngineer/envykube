@@ -1,5 +1,5 @@
 use crate::config::Config;
-use crate::event::{Bus, Event, IssueNumber, PrNumber};
+use crate::event::{Bus, Event, IssueNumber, PrNumber, RepoName};
 use crate::forgejo::Forgejo;
 use crate::state::MemberStatus;
 use crate::vcluster;
@@ -25,13 +25,42 @@ pub async fn run(bus: Bus, state: SharedState, cfg: Arc<Config>) {
         tick += 1;
         bus.publish(Event::ReconciliationTick);
 
+        let mut repos: Vec<String> = cfg.repos.clone();
+
+        if let Some(ref topic) = cfg.managed_topic {
+            match forgejo.list_managed_repos(topic).await {
+                Ok(discovered) => {
+                    for r in discovered {
+                        if !repos.contains(&r) {
+                            repos.push(r);
+                        }
+                    }
+                }
+                Err(e) => {
+                    error!(error = %e, "failed to list managed repos by topic");
+                }
+            }
+        }
+
+        if repos.is_empty() {
+            if let Some(ref repo) = cfg.repo {
+                repos.push(repo.clone());
+            }
+        }
+
+        if repos.is_empty() {
+            continue;
+        }
+
         log_tick(&state, &cfg, tick).await;
         sanitize_vclusters(&state, &forgejo, &state_path).await;
         let changed = refill_pool(&state, &cfg, &state_path, &bus).await;
-        check_ready_issues(&forgejo, &cfg, &bus).await;
+        let trimmed = trim_surplus(&state, &forgejo, &cfg, &state_path).await;
+        check_ready_issues(&forgejo, &cfg, &bus, &repos).await;
+        check_closed_issues(&forgejo, &state, &bus).await;
         poll_conversations(&forgejo, &state, &state_path, &bus).await;
 
-        if changed {
+        if changed || trimmed {
             increment_change_counter(&state, &state_path).await;
         }
     }
@@ -43,7 +72,8 @@ async fn log_tick(state: &SharedState, cfg: &Config, tick: u64) {
         tick,
         idle = st.idle_count(),
         claimed = st.claimed_count(),
-        total = st.active_count(),
+        failed = st.members.iter().filter(|m| m.status == MemberStatus::Failed).count(),
+        total = st.members.len(),
         min = cfg.min_available,
         "reconciler tick"
     );
@@ -66,7 +96,7 @@ async fn sanitize_vclusters(state: &SharedState, forgejo: &Forgejo, state_path: 
     let _ = st.save(state_path);
 }
 
-/// Run on startup: for each member whose state is "provisioning" or "claiming",
+/// Run on startup: for each member whose state is "provisioning", "claiming", or "failed",
 /// verify whether the vCluster actually exists and recover a usable state.
 async fn recover_stale_state(
     state: &SharedState,
@@ -75,12 +105,15 @@ async fn recover_stale_state(
 ) {
     let mut changed = false;
 
-    // Collect stale members
     let stale: Vec<_> = {
         let st = state.read().await;
         st.members
             .iter()
-            .filter(|m| m.status == MemberStatus::Provisioning || m.status == MemberStatus::Claiming)
+            .filter(|m| {
+                m.status == MemberStatus::Provisioning
+                    || m.status == MemberStatus::Claiming
+                    || m.status == MemberStatus::Failed
+            })
             .map(|m| (m.name.clone(), m.status.clone()))
             .collect()
     };
@@ -96,6 +129,7 @@ async fn recover_stale_state(
                 if let Some(m) = st.find_member_mut(&name) {
                     m.status = MemberStatus::Idle;
                     m.issue = None;
+                    m.repo = None;
                 }
                 changed = true;
             }
@@ -150,6 +184,42 @@ async fn refill_pool(state: &SharedState, cfg: &Config, state_path: &std::path::
     true
 }
 
+/// If there are more idle members than min_available, deprovision the
+/// highest-index idle member to free resources. Runs once per tick so the
+/// pool converges over successive ticks rather than deprovisioning in bulk.
+async fn trim_surplus(
+    state: &SharedState,
+    forgejo: &Forgejo,
+    cfg: &Config,
+    state_path: &std::path::Path,
+) -> bool {
+    let victim = {
+        let st = state.read().await;
+        if st.idle_count() <= cfg.min_available {
+            return false;
+        }
+        st.members
+            .iter()
+            .filter(|m| m.status == MemberStatus::Idle)
+            .max_by_key(|m| m.index)
+            .map(|m| (m.name.clone(), m.index))
+    };
+
+    let (name, index) = match victim {
+        Some(v) => v,
+        None => return false,
+    };
+
+    info!(%name, index, "trimming surplus idle member");
+    forgejo.delete_agent_user(&name).await;
+    vcluster::clean_stale_vcluster(&name).await;
+
+    let mut st = state.write().await;
+    st.members.retain(|m| m.name != name);
+    let _ = st.save(state_path);
+    true
+}
+
 async fn provision_one(state: &SharedState, cfg: &Config, state_path: &std::path::Path, bus: &Bus) -> bool {
     let (name, index) = {
         let mut st = state.write().await;
@@ -178,25 +248,66 @@ async fn provision_one(state: &SharedState, cfg: &Config, state_path: &std::path
     }
 }
 
-async fn check_ready_issues(forgejo: &Forgejo, cfg: &Config, bus: &Bus) {
+async fn check_ready_issues(forgejo: &Forgejo, cfg: &Config, bus: &Bus, repos: &[String]) {
     let ready_label = cfg.labels.ready.clone();
-    let issues = match forgejo.get_issues("open", Some(&ready_label)).await {
-        Ok(i) => i,
-        Err(e) => {
-            error!(error = %e, "failed to fetch ready issues");
-            return;
+    for repo in repos {
+        let issues = match forgejo.get_issues(repo, "open", Some(&ready_label)).await {
+            Ok(i) => i,
+            Err(e) => {
+                error!(repo, error = %e, "failed to fetch ready issues");
+                continue;
+            }
+        };
+        if issues.is_empty() {
+            continue;
         }
-    };
-    if issues.is_empty() {
-        return;
-    }
 
-    info!(count = issues.len(), "found ready issues");
-    for issue in &issues {
-        bus.publish(Event::IssueLabeled {
-            number: IssueNumber(issue.number),
-            label: ready_label.clone(),
-        });
+        info!(repo, count = issues.len(), "found ready issues");
+        for issue in &issues {
+            bus.publish(Event::IssueLabeled {
+                repo: RepoName::from(repo.as_str()),
+                number: IssueNumber(issue.number),
+                label: ready_label.clone(),
+            });
+        }
+    }
+}
+
+/// For each claimed member, check whether the issue has been closed. If it has,
+/// publish `IssueClosed` so the closed_reaper deprovisions the member.
+async fn check_closed_issues(forgejo: &Forgejo, state: &SharedState, bus: &Bus) {
+    let claimed: Vec<_> = {
+        let st = state.read().await;
+        st.members
+            .iter()
+            .filter(|m| m.status == MemberStatus::Claimed || m.status == MemberStatus::Claiming)
+            .filter_map(|m| {
+                let repo = m.repo.as_deref()?;
+                let issue = m.issue?;
+                Some((repo.to_string(), issue))
+            })
+            .collect()
+    };
+
+    for (repo, issue) in claimed {
+        match forgejo.get_issue(&repo, issue.0).await {
+            Ok(Some(i)) if i.state == "closed" => {
+                info!(repo, issue = issue.0, "issue closed — publishing close event");
+                bus.publish(Event::IssueClosed {
+                    repo: RepoName::from(repo),
+                    number: issue,
+                });
+            }
+            Ok(None) => {
+                // Issue deleted? Treat as closed.
+                info!(repo, issue = issue.0, "issue vanished — publishing close event");
+                bus.publish(Event::IssueClosed {
+                    repo: RepoName::from(repo),
+                    number: issue,
+                });
+            }
+            _ => {}
+        }
     }
 }
 
@@ -217,25 +328,29 @@ async fn poll_conversations(
     state_path: &std::path::Path,
     bus: &Bus,
 ) {
-    // Only claimed members have a conversation worth polling.
-    let watched: Vec<(String, IssueNumber)> = {
+    // Only claimed members have a conversation worth polling. The member's `repo` field
+    // tells us which Forgejo repo its issue lives in.
+    let watched: Vec<(String, IssueNumber, String)> = {
         let st = state.read().await;
         st.members
             .iter()
             .filter(|m| m.status == MemberStatus::Claimed || m.status == MemberStatus::Claiming)
-            .filter_map(|m| m.issue.map(|i| (m.name.clone(), i)))
+            .filter_map(|m| {
+                let repo = m.repo.as_ref()?;
+                let issue = m.issue?;
+                Some((m.name.clone(), issue, repo.clone()))
+            })
             .collect()
     };
     if watched.is_empty() {
         return;
     }
 
-    let open_prs = forgejo.get_pull_requests("open").await.unwrap_or_default();
     let mut dirty = false;
 
-    for (name, issue) in watched {
-        dirty |= poll_comments(forgejo, state, bus, &name, issue).await;
-        dirty |= poll_pull_request(forgejo, state, bus, &name, issue, &open_prs).await;
+    for (name, issue, repo) in &watched {
+        dirty |= poll_comments(forgejo, state, bus, name, *issue, repo).await;
+        dirty |= poll_pull_request(forgejo, state, bus, name, *issue, repo).await;
     }
 
     if dirty {
@@ -250,8 +365,9 @@ async fn poll_comments(
     bus: &Bus,
     name: &str,
     issue: IssueNumber,
+    repo: &str,
 ) -> bool {
-    let Ok(comments) = forgejo.get_issue_comments(issue.0).await else {
+    let Ok(comments) = forgejo.get_issue_comments(repo, issue.0).await else {
         return false;
     };
     let key = format!("c-{}", issue.0);
@@ -288,6 +404,7 @@ async fn poll_comments(
         let user = c.user.as_ref().map(|u| u.login.clone()).unwrap_or_default();
         info!(name, user, "polled new comment on issue #{n}", n = issue.0);
         bus.publish(Event::IssueComment {
+            repo: RepoName::from(repo),
             issue_number: issue,
             comment_id: c.id,
             user,
@@ -303,8 +420,13 @@ async fn poll_pull_request(
     bus: &Bus,
     name: &str,
     issue: IssueNumber,
-    open_prs: &[crate::forgejo::PullRequest],
+    repo: &str,
 ) -> bool {
+    let open_prs = match forgejo.get_pull_requests(repo, "open").await {
+        Ok(prs) => prs,
+        Err(_) => return false,
+    };
+
     let Some(pr) = open_prs.iter().find(|p| {
         let text = format!("{} {}", p.title, p.body.as_deref().unwrap_or(""));
         super::extract_issue_ref(&text) == Some(issue)
@@ -332,6 +454,7 @@ async fn poll_pull_request(
         }
         info!(name, "polled new PR #{n}", n = pr.number);
         bus.publish(Event::PullRequestOpened {
+            repo: RepoName::from(repo),
             pr_number: PrNumber(pr.number),
             title: pr.title.clone(),
             head_branch: pr
@@ -352,12 +475,13 @@ async fn poll_pull_request(
         }
         info!(name, "polled push to PR #{n}", n = pr.number);
         bus.publish(Event::PullRequestSynchronized {
+            repo: RepoName::from(repo),
             pr_number: PrNumber(pr.number),
         });
         dirty = true;
     }
 
-    let Ok(reviews) = forgejo.get_reviews(pr.number).await else {
+    let Ok(reviews) = forgejo.get_reviews(repo, pr.number).await else {
         return dirty;
     };
     let mut highest = last_review;
@@ -382,6 +506,7 @@ async fn poll_pull_request(
     for r in fresh {
         info!(name, state = %r.state, "polled review on PR #{n}", n = pr.number);
         bus.publish(Event::PullRequestReview {
+            repo: RepoName::from(repo),
             pr_number: PrNumber(pr.number),
             state: r.state,
             body: r.body,

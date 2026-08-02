@@ -2,10 +2,10 @@
   "$schema": "https://opencode.ai/config.json",
 
   // ── Model ──────────────────────────────────────────────────────────────
-  // Default to DeepSeek V4 Pro (registered under `provider` below). Swap freely —
+  // Default to DeepSeek V4 Flash (registered under `provider` below). Swap freely —
   // nothing in the platform assumes a specific vendor. If you run a different model,
   // change this string and add/adjust the matching `provider` entry.
-  "model": "deepseek/deepseek-v4-pro",
+  "model": "deepseek/deepseek-v4-flash",
 
   // ── Providers (digital sovereignty) ────────────────────────────────────
   // `@ai-sdk/openai-compatible` covers DeepSeek, vLLM, Ollama, llama.cpp, or any
@@ -20,7 +20,7 @@
         "apiKey": "{env:DEEPSEEK_API_KEY}"
       },
       "models": {
-        "deepseek-v4-pro": { "name": "DeepSeek V4 Pro" }
+        "deepseek-v4-flash": { "name": "DeepSeek V4 Flash" }
       }
     }
   },

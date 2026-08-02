@@ -1,0 +1,12 @@
+# k3d/containerd registry mirrors — see k3d(1) --registry-config.
+#
+# Forgejo's container registry is HTTP-only. k3s containerd refuses plain-HTTP
+# registries unless this file tells it the endpoint is safe. Without this, node
+# pulls fail with: server gave HTTP response to HTTPS client.
+#
+# Agents reference images as `forgejo:3000/<owner>/<image>:<tag>` — the name
+# `forgejo` resolves from nodes via Docker's embedded DNS on the k3d network.
+mirrors:
+  "forgejo:3000":
+    endpoint:
+      - "http://forgejo:3000"

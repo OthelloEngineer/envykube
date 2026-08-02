@@ -56,5 +56,6 @@
 # Appendix
 
 - [Environment Idea](07-appendix/environment-idea.md) — original concept sketch
+- [Harness Evaluation](07-appendix/harness-evaluation.md) — OpenCode alternatives scored on remote API, sovereignty, permissions, traceability; OpenHands recommendation and harness-agnostic trait proposal
 - [Improvements](07-appendix/improvements.md) — known issues and planned fixes
 - [Vision](07-appendix/vision.md) — project vision and goals

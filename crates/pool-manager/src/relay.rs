@@ -1,4 +1,4 @@
-use crate::event::{Bus, Event, IssueNumber, PrNumber};
+use crate::event::{Bus, Event, IssueNumber, PrNumber, RepoName};
 use axum::{extract::State, http::StatusCode, routing::post, Json, Router};
 use serde::Deserialize;
 use std::net::SocketAddr;
@@ -7,14 +7,14 @@ use tracing::{debug, error, info};
 #[derive(Clone)]
 struct AppState {
     bus: Bus,
-    webhook_secret: Option<String>,
+    _webhook_secret: Option<String>,
 }
 
 pub fn spawn(bus: Bus, cfg: &crate::config::Config) -> tokio::task::JoinHandle<()> {
     let addr = SocketAddr::from(([0, 0, 0, 0], cfg.webhook_port));
     let state = AppState {
         bus,
-        webhook_secret: cfg.webhook_secret.clone(),
+        _webhook_secret: cfg.webhook_secret.clone(),
     };
 
     let app = Router::new()
@@ -125,12 +125,21 @@ async fn handle_webhook(
     StatusCode::OK
 }
 
+fn repo(payload: &WebhookPayload) -> RepoName {
+    payload
+        .repository
+        .as_ref()
+        .map(|r| RepoName(r.full_name.clone()))
+        .unwrap_or_else(|| RepoName(String::new()))
+}
+
 fn translate(payload: &WebhookPayload) -> Option<Event> {
     match payload.action.as_str() {
         // ── issues ──
         "opened" if payload.pull_request.is_none() => {
             let issue = payload.issue.as_ref()?;
             Some(Event::IssueOpened {
+                repo: repo(payload),
                 number: IssueNumber(issue.number),
                 title: issue.title.clone(),
             })
@@ -139,6 +148,7 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
             let issue = payload.issue.as_ref()?;
             let label = payload.label.as_ref().map(|l| l.name.clone()).unwrap_or_default();
             Some(Event::IssueLabeled {
+                repo: repo(payload),
                 number: IssueNumber(issue.number),
                 label,
             })
@@ -147,6 +157,7 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
             let issue = payload.issue.as_ref()?;
             let label = payload.label.as_ref().map(|l| l.name.clone()).unwrap_or_default();
             Some(Event::IssueUnlabeled {
+                repo: repo(payload),
                 number: IssueNumber(issue.number),
                 label,
             })
@@ -154,10 +165,10 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
         "closed" if payload.pull_request.is_none() => {
             let issue = payload.issue.as_ref()?;
             Some(Event::IssueClosed {
+                repo: repo(payload),
                 number: IssueNumber(issue.number),
             })
         }
-        // ── issue comments (NOT pull-request comments) ──
         "created" if payload.comment.is_some() && payload.pull_request.is_none() => {
             let comment = payload.comment.as_ref()?;
             let issue_number = payload
@@ -166,6 +177,7 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
                 .map(|i| IssueNumber(i.number))
                 .unwrap_or(IssueNumber(0));
             Some(Event::IssueComment {
+                repo: repo(payload),
                 issue_number,
                 comment_id: comment.id,
                 user: comment
@@ -176,7 +188,6 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
                 body: comment.body.clone(),
             })
         }
-        // ── pull-request comments (routed separately — reply stays on the PR) ──
         "created" if payload.comment.is_some() && payload.pull_request.is_some() => {
             let comment = payload.comment.as_ref()?;
             let pr_number = payload
@@ -185,6 +196,7 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
                 .map(|p| PrNumber(p.number))
                 .unwrap_or(PrNumber(0));
             Some(Event::PrComment {
+                repo: repo(payload),
                 pr_number,
                 comment_id: comment.id,
                 user: comment
@@ -195,10 +207,10 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
                 body: comment.body.clone(),
             })
         }
-        // ── pull requests ──
         "opened" if payload.pull_request.is_some() => {
             let pr = payload.pull_request.as_ref()?;
             Some(Event::PullRequestOpened {
+                repo: repo(payload),
                 pr_number: PrNumber(pr.number),
                 title: pr.title.clone(),
                 head_branch: pr
@@ -208,20 +220,20 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
                     .unwrap_or_default(),
             })
         }
-        // New commits pushed to an open PR. Invalidates a chaos pass — see chaos_enforcer.
         "synchronized" | "synchronize" if payload.pull_request.is_some() => {
             let pr = payload.pull_request.as_ref()?;
             Some(Event::PullRequestSynchronized {
+                repo: repo(payload),
                 pr_number: PrNumber(pr.number),
             })
         }
         "merged" if payload.pull_request.is_some() => {
             let pr = payload.pull_request.as_ref()?;
             Some(Event::PullRequestMerged {
+                repo: repo(payload),
                 pr_number: PrNumber(pr.number),
             })
         }
-        // ── pull request reviews ──
         "submitted" if payload.review.is_some() => {
             let review = payload.review.as_ref()?;
             let pr_number = payload
@@ -230,6 +242,7 @@ fn translate(payload: &WebhookPayload) -> Option<Event> {
                 .map(|p| PrNumber(p.number))
                 .unwrap_or(PrNumber(0));
             Some(Event::PullRequestReview {
+                repo: repo(payload),
                 pr_number,
                 state: review.state.clone(),
                 body: review.body.clone(),

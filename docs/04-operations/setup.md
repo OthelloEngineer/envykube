@@ -64,6 +64,7 @@ Runs:
 k3d cluster create agent-platform \
   --servers 1 --agents 2 \
   --servers-memory 4g --agents-memory 12g \
+  --registry-config registries.yaml \
   --port "80:80@loadbalancer" \
   --port "443:443@loadbalancer" \
   --port "30000-30050:30000-30050@server:0"
@@ -73,6 +74,9 @@ k3d cluster create agent-platform \
 - `30000-30050@server:0` → pre-published NodePort range for per-agent vCluster API
   access (51 concurrent agents; widen as needed).
 - Traefik ships enabled as the shared ingress controller.
+- `--registry-config registries.yaml` → containerd mirror so k3s nodes pull agent
+  images from Forgejo's container registry over plain HTTP (Forgejo serves the
+  registry without TLS; see [`just forgejo`](#just-forgejo--start-the-local-git-server)).
 - Context is now `k3d-agent-platform`. Keep it and the Docker socket on the host only.
 
 ## `just harden` — Cap Docker resources
@@ -100,6 +104,15 @@ network, then installs `charts/platform` to route it through host Traefik. Acces
 at `http://forgejo.platform.localhost`.
 
 Agents clone from here, push changes for review. No external auth needed.
+
+**Forgejo is also the platform's container registry.** Its OCI API listens on
+`:3000` without TLS; the bootstrap registry mirror lets node containerd pull from it.
+Because Forgejo's registry auth redirects to `http://forgejo.localhost:3000`
+(`ROOT_URL`), the recipe also pins `forgejo.localhost` in each node's `/etc/hosts` so
+the auth token endpoint resolves. Agents push images via the OCI API (no Docker
+socket on the platform) and reference them as `forgejo:3000/<owner>/<image>:<tag>`;
+pulls need an `imagePullSecret` with Forgejo credentials, or anonymous package
+access enabled.
 
 ## `just observability` — Deploy the LGTM stack
 

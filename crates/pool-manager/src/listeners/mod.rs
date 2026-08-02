@@ -71,8 +71,8 @@ fn extract_issue_ref(text: &str) -> Option<IssueNumber> {
     None
 }
 
-async fn find_related_pr(forgejo: &crate::forgejo::Forgejo, issue_num: IssueNumber) -> Option<crate::event::PrNumber> {
-    let prs = forgejo.get_pull_requests("open").await.ok()?;
+async fn find_related_pr(forgejo: &crate::forgejo::Forgejo, repo: &str, issue_num: IssueNumber) -> Option<crate::event::PrNumber> {
+    let prs = forgejo.get_pull_requests(repo, "open").await.ok()?;
     for pr in prs {
         let text = format!("{} {}", pr.title, pr.body.as_deref().unwrap_or(""));
         if text.contains(&format!("#{}", issue_num.0)) {

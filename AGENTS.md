@@ -10,7 +10,8 @@ isolated vCluster, a shared observability stack, and a local Forgejo Git server.
 - No CPU-limit ceiling — don't hand-write CPU limits to fit the budget. Memory is the one
   to watch: every container without an explicit memory limit is charged 512Mi, initContainers
   and sidecars included.
-- Your hostname prefix: `*.${VCLUSTER_NAME}.localhost`
+- Your hostname prefix: `*.<your-agent-name>.localhost` (e.g. `*.pool-20.localhost`)
+- Your agent name is at `/workspace/.agent-name`
 
 ## Exposing services — THE ONLY WAY
 
@@ -58,9 +59,9 @@ implement → push → .chaos.yaml → /chaos → wait for result ──FAIL─�
 1. **Declare your work.** Commit a `.chaos.yaml` at the repo root with at minimum:
    ```yaml
    namespace: default
-   deploy:  "kubectl apply -k ./deploy"          # must be safe to run twice
+   deploy:  "(for i in 1 2 3 4 5; do kubectl create deploy <name> --image=<image> --dry-run=client -o yaml | kubectl apply -f - && break || sleep 2; done) && (for i in 1 2 3 4 5; do kubectl create service clusterip <name> --tcp=80:80 --dry-run=client -o yaml | kubectl apply -f - && break || sleep 2; done) && (for i in 1 2 3 4 5; do kubectl create ingress <name> --rule=\"<name>.$(cat /workspace/.agent-name).localhost/*=<name>:80\" --dry-run=client -o yaml | kubectl apply -f - && break || sleep 2; done)"
    ready:   "kubectl rollout status deploy/<name> --timeout=120s"
-   verify:  "curl -fsS http://<name>.$VCLUSTER_NAME.localhost/healthz"
+   verify:  "curl -fsS http://<name>.$(cat /workspace/.agent-name).localhost/healthz"
    selector: "app=<name>"
    dependency:                                    # only if your app has one
      name: postgres
@@ -85,9 +86,19 @@ implement → push → .chaos.yaml → /chaos → wait for result ──FAIL─�
 Details and the full scenario catalogue are in the platform skill — load it with
 `/skill agentic-k8s-platform`.
 
+## Design note — required before implementing
+
+Post a DESIGN_NOTE.md (Approach / Decisions & defaults / Would change if) on the issue
+before implementing, and commit it with your code. If a decision materially affects
+security, data loss, durability or the deliverable, ask on the issue — but proceed with
+your stated default; never block on an answer. A missing note fails review.
+
 ## Git
 
-- Forgejo: `http://forgejo.platform.localhost`
+- Forgejo (browser): `http://forgejo.platform.localhost`
+- Forgejo API (from inside the DevContainer): `http://forgejo:3000/api/v1`
+- Source credentials first: `source /workspace/.forgejo`
+  - This sets `$FORGEJO_USER`, `$FORGEJO_PASSWORD`, `$FORGEJO_URL`
 - Push changes for the user to review
 
 ## Documentation

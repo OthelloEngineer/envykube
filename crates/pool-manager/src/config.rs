@@ -7,7 +7,17 @@ pub struct Config {
     pub min_available: usize,
     #[serde(rename = "poolBase")]
     pub pool_base: u32,
-    pub repo: String,
+    /// Forgejo topic that marks repos the pool manager should track.
+    /// Discovered alongside the explicit `repos` list — the union is used.
+    #[serde(rename = "managedTopic", default)]
+    pub managed_topic: Option<String>,
+    /// Explicit repo list (e.g. "adminadmin/board-integration-test").
+    /// Takes precedence when topic discovery isn't used.
+    #[serde(default)]
+    pub repos: Vec<String>,
+    /// Deprecated — kept for backward compat with old pool-config.json files.
+    #[serde(default)]
+    pub repo: Option<String>,
     #[serde(rename = "repoUrl")]
     pub repo_url: String,
     #[serde(rename = "forgejoApi")]
@@ -31,8 +41,6 @@ pub struct Labels {
     #[serde(rename = "inProgress")]
     pub in_progress: String,
     pub review: String,
-    /// The chaos gate's verdict. Defaulted so an older pool-config.json still parses —
-    /// `main::ensure_labels` creates whatever is missing in Forgejo on boot.
     #[serde(rename = "chaosPassed", default = "default_chaos_passed")]
     pub chaos_passed: String,
     #[serde(rename = "chaosFailed", default = "default_chaos_failed")]
@@ -58,6 +66,17 @@ impl Config {
         let pass = std::env::var("FORGEJO_PASSWORD").unwrap_or_else(|_| "adminadmin".into());
         let creds = format!("{user}:{pass}");
         base64::engine::general_purpose::STANDARD.encode(creds)
+    }
+
+    /// Derive a git clone URL from the Forgejo API base URL and repo name.
+    /// e.g. api="http://forgejo.localhost:3000/api/v1", repo="adminadmin/website-test"
+    ///   -> "http://forgejo.localhost:3000/adminadmin/website-test.git"
+    pub fn forgejo_clone_url(&self, repo: &str) -> String {
+        let base = self
+            .forgejo_api
+            .strip_suffix("/api/v1")
+            .unwrap_or(&self.forgejo_api);
+        format!("{}/{}.git", base, repo)
     }
 }
 

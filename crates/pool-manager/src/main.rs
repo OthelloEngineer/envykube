@@ -43,7 +43,8 @@ async fn main() -> anyhow::Result<()> {
     info!(
         min_available = cfg.min_available,
         pool_base = cfg.pool_base,
-        repo = %cfg.repo,
+        managed_topic = ?cfg.managed_topic,
+        repos = ?cfg.repos,
         otlp = ?cfg.otlp_endpoint,
         "pool-manager starting"
     );
@@ -100,7 +101,40 @@ async fn ensure_labels(cfg: &config::Config) {
             "the chaos suite failed — see the report comment".into(),
         ),
     ];
-    forgejo.ensure_labels(&labels).await;
+
+    let mut repos: Vec<String> = cfg.repos.clone();
+
+    // Also discover repos via topic if configured
+    if let Some(ref topic) = cfg.managed_topic {
+        match forgejo.list_managed_repos(topic).await {
+            Ok(discovered) => {
+                info!("discovered {} repos via topic '{}'", discovered.len(), topic);
+                for r in discovered {
+                    if !repos.contains(&r) {
+                        repos.push(r);
+                    }
+                }
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "failed to discover repos by topic");
+            }
+        }
+    }
+
+    // Backward compat: old single-repo config
+    if repos.is_empty() {
+        if let Some(ref repo) = cfg.repo {
+            repos.push(repo.clone());
+        }
+    }
+
+    for repo in &repos {
+        forgejo.ensure_labels(repo, &labels).await;
+        // Register webhook for live events. Forgejo can reach the host relay
+        // at the Docker bridge gateway — no extra networking needed.
+        let webhook_url = format!("http://172.17.0.1:{}/webhook", cfg.webhook_port);
+        forgejo.ensure_webhook(repo, &webhook_url).await;
+    }
 }
 
 fn init_tracing(
@@ -152,4 +186,3 @@ fn init_tracing(
         Ok(None)
     }
 }
-

@@ -30,7 +30,19 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
         };
 
         let forgejo = Forgejo::new(&cfg);
-        let prs = match forgejo.get_pull_requests("open").await {
+
+        // Find the repo from a member that has seen this PR.
+        let repo = {
+            let st = state.read().await;
+            st.members
+                .iter()
+                .find(|m| m.seen_pr == Some(pr_number.0))
+                .and_then(|m| m.repo.as_deref())
+                .map(|r| r.to_string())
+                .unwrap_or_else(|| cfg.repo.as_deref().unwrap_or("unknown").to_string())
+        };
+
+        let prs = match forgejo.get_pull_requests(&repo, "open").await {
             Ok(p) => p,
             Err(_) => continue,
         };
@@ -47,7 +59,11 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
 
         let member = {
             let st = state.read().await;
-            st.find_by_issue(issue_num).map(|m| (m.name.clone(), m.index))
+            st.members
+                .iter()
+                .filter(|m| m.status == crate::state::MemberStatus::Claimed || m.status == crate::state::MemberStatus::Claiming)
+                .find(|m| m.issue == Some(issue_num))
+                .map(|m| (m.name.clone(), m.index))
         };
 
         let Some((name, index)) = member else {
@@ -57,11 +73,8 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
         if review_state.contains("REQUEST_CHANGES") {
             handle_changes_requested(&agent, &state, &name, index, pr_number, issue_num).await;
         } else if review_state.contains("APPROVED") {
-            // Second line of defence for the chaos gate. A human can approve a PR before the
-            // suite has run; the merge nudge must still not go out, or approval alone would
-            // carry untested work to main.
             if !forgejo
-                .issue_has_label(issue_num.0, &cfg.labels.chaos_passed)
+                .issue_has_label(&repo, issue_num.0, &cfg.labels.chaos_passed)
                 .await
             {
                 warn!(
@@ -70,6 +83,7 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
                 );
                 let _ = forgejo
                     .post_issue_comment(
+                        &repo,
                         issue_num.0,
                         "This PR is approved but the chaos suite has not passed for the current \
                          commits. Comment `/chaos` to run it; the merge instruction follows a pass.",
@@ -77,7 +91,7 @@ pub async fn run(mut events: EventRx, state: SharedState, cfg: Arc<Config>) {
                     .await;
                 continue;
             }
-            handle_approved(&agent, &state, &name, index, pr_number, issue_num, &cfg).await;
+            handle_approved(&agent, &state, &name, index, pr_number, issue_num, &repo).await;
         }
     }
 }
@@ -123,7 +137,7 @@ async fn handle_approved(
     index: u32,
     pr_number: PrNumber,
     issue_num: IssueNumber,
-    cfg: &Config,
+    repo: &str,
 ) {
     let should_nudge = {
         let mut st = state.write().await;
@@ -140,7 +154,6 @@ async fn handle_approved(
         return;
     }
 
-    let repo = &cfg.repo;
     let pr = pr_number.0;
     let issue = issue_num.0;
     let prompt = format!(

@@ -18,7 +18,7 @@ data:
             - job_name: kube-state-metrics
               scrape_interval: 30s
               static_configs:
-                - targets: ["kube-state-metrics.kube-system.svc.cluster.local:8080"]
+                - targets: ["ksm-kube-state-metrics.kube-system.svc.cluster.local:8080"]
 
     processors:
       batch:
