@@ -401,29 +401,45 @@ impl Forgejo {
         let name = format!("pool-{index}");
         let pass = format!("pool-agent-{index}-pass");
 
-        info!(name, "creating Forgejo user");
-
-        let _ = self
+        // A re-claimed member may already have a Forgejo user (e.g. the user
+        // owns packages and can't be deleted). Reset the password instead of
+        // delete-then-create, which 422s on both calls in that case. The public
+        // /users/{name} endpoint is the existence probe — the admin endpoint
+        // only supports PATCH/DELETE, not GET.
+        let exists = self
             .client
-            .delete(format!("{}/admin/users/{name}", self.api))
+            .get(format!("{}/users/{name}", self.api))
             .header("Authorization", self.auth_header())
-            .send()
-            .await;
-
-        let status = self
-            .client
-            .post(format!("{}/admin/users", self.api))
-            .header("Authorization", self.auth_header())
-            .json(&serde_json::json!({
-                "username": name,
-                "email": format!("{name}@agent.local"),
-                "password": pass,
-                "login_name": name,
-                "must_change_password": false,
-            }))
             .send()
             .await
-            .map(|r| r.status().as_u16());
+            .map(|r| r.status().is_success())
+            .unwrap_or(false);
+
+        let status = if exists {
+            info!(name, "resetting Forgejo user password");
+            self.client
+                .patch(format!("{}/admin/users/{name}", self.api))
+                .header("Authorization", self.auth_header())
+                .json(&serde_json::json!({"password": pass}))
+                .send()
+                .await
+                .map(|r| r.status().as_u16())
+        } else {
+            info!(name, "creating Forgejo user");
+            self.client
+                .post(format!("{}/admin/users", self.api))
+                .header("Authorization", self.auth_header())
+                .json(&serde_json::json!({
+                    "username": name,
+                    "email": format!("{name}@agent.local"),
+                    "password": pass,
+                    "login_name": name,
+                    "must_change_password": false,
+                }))
+                .send()
+                .await
+                .map(|r| r.status().as_u16())
+        };
 
         match status {
             Ok(200) | Ok(201) => {}
@@ -442,6 +458,14 @@ impl Forgejo {
             .await;
 
         let agent_auth = self.auth_header_for(&name, &pass);
+        // Drop any previous token with the same name first, so a re-claimed
+        // member gets a fresh credential rather than a 422.
+        let _ = self
+            .client
+            .delete(format!("{}/users/{name}/tokens/agent-token", self.api))
+            .header("Authorization", &agent_auth)
+            .send()
+            .await;
         let _ = self
             .client
             .post(format!("{}/users/{name}/tokens", self.api))

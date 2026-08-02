@@ -737,8 +737,17 @@ deprovision name: (_check-name name) _check-roots
     vcluster delete "$name" -n "vc-$name" || true
     kubectl --context {{context}} delete ns "vc-$name" --ignore-not-found || true
     cids="$(docker ps -aq --filter "label=devcontainer.local_folder=$(readlink -f "$ws" 2>/dev/null || echo "$ws")" 2>/dev/null || true)"
+    # The agent writes to /workspace as uid 1001; the host can't rm those files.
+    # Wipe them from inside the container (as root) so the host rm below succeeds.
+    for c in $cids; do
+      docker exec -u 0 "$c" sh -c 'rm -rf /workspace/* /workspace/.[!.]*' >/dev/null 2>&1 || true
+    done
     [ -n "$cids" ] && docker rm -f $cids >/dev/null 2>&1 || true
-    rm -rf -- "$ws" 2>/dev/null || true
+    # Fallback if no container is left but the workspace holds uid-1001 files.
+    if [ -d "$ws" ] && ! rm -rf -- "$ws" 2>/dev/null; then
+      docker run --rm -v "$ws":/wipe -u 0 busybox:1.36 sh -c 'rm -rf /wipe/* /wipe/.[!.]* && rmdir /wipe' >/dev/null 2>&1 || true
+      rm -rf -- "$ws" 2>/dev/null || true
+    fi
     rm -f -- \
       "{{kubeconfigs}}/$name.yaml" "{{kubeconfigs}}/$name.host.yaml"
     rm -rf -- "{{gooses}}/$name"

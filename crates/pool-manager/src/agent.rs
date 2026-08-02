@@ -129,8 +129,13 @@ impl Agent {
                 } else {
                     let combined = format!("{stdout}{stderr}");
                     // goose prints "Error: No session found with name '<s>'" on resume
-                    // of a nonexistent session — the caller uses this to fall back.
-                    error!(session = %session, %combined, "goose run failed");
+                    // of a nonexistent session — the caller uses this to fall back, so
+                    // it's an expected path for the first prompt, not an error.
+                    if combined.contains("No session found") {
+                        info!(session = %session, "no existing session to resume");
+                    } else {
+                        error!(session = %session, %combined, "goose run failed");
+                    }
                     RunResult { ok: false, status: combined, cost: 0.0 }
                 }
             }

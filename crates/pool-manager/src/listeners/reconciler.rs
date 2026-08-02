@@ -4,6 +4,7 @@ use crate::forgejo::Forgejo;
 use crate::state::MemberStatus;
 use crate::vcluster;
 use super::SharedState;
+use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::{error, info};
 
@@ -11,6 +12,10 @@ pub async fn run(bus: Bus, state: SharedState, cfg: Arc<Config>) {
     let forgejo = Forgejo::new(&cfg);
     let state_path = crate::config::resolve_state_path(&cfg.state_dir);
     let mut tick: u64 = 0;
+    // Repos we've already ensured labels + webhook for. A repo added after
+    // startup (topic applied later, or created later) only appears here once
+    // the reconciler rediscovers it — so we ensure on first sighting.
+    let mut ensured: HashSet<String> = HashSet::new();
 
     // Recover stale state before entering the loop. After a nuke+bootstrap
     // cycle, vClusters listed in state.json no longer exist but vcluster's
@@ -50,6 +55,31 @@ pub async fn run(bus: Bus, state: SharedState, cfg: Arc<Config>) {
 
         if repos.is_empty() {
             continue;
+        }
+
+        // Ensure labels + webhook on first sighting of each repo. The startup
+        // path covers repos known at launch; this covers repos that acquire the
+        // managed topic later or are created after the pool manager starts.
+        // (ensure_labels is idempotent — existing labels are left untouched.)
+        let webhook_url = format!("http://172.17.0.1:{}/webhook", cfg.webhook_port);
+        for repo in &repos {
+            if ensured.insert(repo.clone()) {
+                let labels = vec![
+                    (cfg.labels.ready.clone(), "ready to be claimed by an agent".into()),
+                    (cfg.labels.in_progress.clone(), "agent is working on this".into()),
+                    (cfg.labels.review.clone(), "agent is done, awaiting human review".into()),
+                    (
+                        cfg.labels.chaos_passed.clone(),
+                        "the chaos suite passed for the current commits — this work may go to review".into(),
+                    ),
+                    (
+                        cfg.labels.chaos_failed.clone(),
+                        "the chaos suite failed — see the report comment".into(),
+                    ),
+                ];
+                forgejo.ensure_labels(repo, &labels).await;
+                forgejo.ensure_webhook(repo, &webhook_url).await;
+            }
         }
 
         log_tick(&state, &cfg, tick).await;
@@ -262,8 +292,19 @@ async fn check_ready_issues(forgejo: &Forgejo, cfg: &Config, bus: &Bus, repos: &
             continue;
         }
 
-        info!(repo, count = issues.len(), "found ready issues");
-        for issue in &issues {
+        // Forgejo silently ignores the `labels=` query filter when the label
+        // does not exist on the repo, returning every open issue. Always verify
+        // client-side so an unlabeled issue can never be treated as ready.
+        let ready: Vec<_> = issues
+            .into_iter()
+            .filter(|i| i.labels.iter().any(|l| l.name == ready_label))
+            .collect();
+        if ready.is_empty() {
+            continue;
+        }
+
+        info!(repo, count = ready.len(), "found ready issues");
+        for issue in &ready {
             bus.publish(Event::IssueLabeled {
                 repo: RepoName::from(repo.as_str()),
                 number: IssueNumber(issue.number),
